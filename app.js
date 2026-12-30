@@ -32,30 +32,7 @@ function speak(text) {
 /* ---------- drawings ---------- */
 const icon = (k) => `<svg class="ico" viewBox="0 0 512 512" aria-hidden="true">${ICONS[k] || ICONS.back}</svg>`;
 const BG = ['#ff8a5c', '#2fb7a3', '#f2b632', '#5b8def', '#e4577b', '#8e63d2', '#4aa95a', '#d9793a'];
-const SKIN = ['#f3c7a0', '#c98a5b', '#8f5a3a', '#e0a878', '#6d432c', '#b97a4e'];
-const HAIR = ['#2a1a1a', '#4b2a1c', '#1c1c2a', '#7a3b1d', '#3a2430', '#a3602c'];
-const SHIRT = ['#fff0e0', '#3b2a5c', '#c8324a', '#1f5f7a', '#ffd35c', '#2c3a4f', '#7fd0c0'];
-// A cartoon player. The same number always gives the same character.
-function avatar(n, mood) {
-  const skin = SKIN[(n * 5 + 1) % 6], hair = HAIR[(n * 7) % 6], shirt = SHIRT[(n * 3 + 2) % 7], style = n % 8, bg = BG[(n * 3 + (n >> 3)) % 8];
-  const back = { 1: '<path d="M24 46q0-28 26-28t26 28v34H24z"/>', 5: '<path d="M25 44q0-25 25-25t25 25v20q-6 6-12 4H37q-6 2-12-4z"/>', 7: '<path d="M66 28q20 4 14 38-2 8-8 4 4-20-8-30z"/>' }[style] || '';
-  const top = ['<path d="M28 44q-2-26 22-26t22 26q-5-3-6-11-14 5-30 0-3 8-8 11z"/>',
-    '<path d="M28 48q0-29 22-29t22 29q-10-4-14-15-10 12-30 15z"/>',
-    '<circle cx="50" cy="13" r="9"/><path d="M28 43q0-24 22-24t22 24q-22-14-44 0z"/>',
-    '<circle cx="32" cy="32" r="9"/><circle cx="41" cy="23" r="10"/><circle cx="54" cy="21" r="10"/><circle cx="66" cy="28" r="9"/><circle cx="71" cy="39" r="6"/><circle cx="28" cy="42" r="6"/>',
-    '<path d="M28 44q-2-22 22-22t22 22z"/><path fill="#c8324a" d="M27 37q0-22 23-22t23 22z"/><path fill="#8f1f33" d="M27 34h52q4 5-2 7H27z"/>',
-    '<path d="M28 45q0-26 22-26t22 26q-4-10-8-12-14 6-28 0-6 4-8 12z"/>',
-    '<path fill="#2c5f7a" d="M27 40q-2-26 23-26t23 26z"/><path fill="#1d4459" d="M25 34h50v9H25z"/><circle fill="#ffd35c" cx="50" cy="12" r="5"/>',
-    '<path d="M28 43q0-24 22-24t22 24q-14-6-20-14-6 10-24 14z"/>'][style];
-  const eyes = mood === 'out' ? '<path d="m37 45 7 7m0-7-7 7m19-7 7 7m0-7-7 7" stroke="#2a1420" stroke-width="3" stroke-linecap="round"/>'
-    : mood === 'sleep' ? '<path d="M36 48q4 4 8 0m12 0q4 4 8 0" stroke="#2a1420" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
-    : '<g fill="#fff"><ellipse cx="41" cy="48" rx="5" ry="5.5"/><ellipse cx="59" cy="48" rx="5" ry="5.5"/></g><g fill="#2a1420"><circle cx="42" cy="49" r="2.9"/><circle cx="60" cy="49" r="2.9"/></g>';
-  const mouth = mood === 'out' ? '<path d="M44 64q6-5 12 0" stroke="#2a1420" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
-    : n % 3 === 1 ? '<path d="M42 60q8 11 16 0z" fill="#7a1f2e"/><path d="M44 60h12l-1 2.5H45z" fill="#fff"/>' : '<path d="M43 61q7 6 14 0" stroke="#2a1420" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
-  const beard = n % 5 === 3 && [0, 3, 4, 6].includes(style) ? `<path fill="${hair}" d="M29 50q2 26 21 26t21-26q-4 8-10 8-11-5-22 0-6 0-10-8z"/>` : '';
-  const specs = n % 7 === 2 ? '<g fill="none" stroke="#2a1420" stroke-width="2.4"><circle cx="41" cy="48" r="8"/><circle cx="59" cy="48" r="8"/><path d="M49 47h2"/></g>' : '';
-  return `<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="${bg}" d="M0 0h100v100H0z"/><path fill="#fff" opacity=".16" d="M0 0h100L0 78z"/><g fill="${hair}">${back}</g><path fill="${shirt}" d="M12 104q2-26 26-28h24q24 2 26 28z"/><path fill="${skin}" d="M42 66h16v12q-8 8-16 0z"/><path fill="#000" opacity=".14" d="M42 70q8 6 16 0v4q-8 6-16 0z"/><circle fill="${skin}" cx="28" cy="50" r="5"/><circle fill="${skin}" cx="72" cy="50" r="5"/><ellipse fill="${skin}" cx="50" cy="48" rx="22" ry="25"/>${beard}<g fill="${hair}">${top}</g>${eyes}${specs}${mouth}</svg>`;
-}
+const avatar = (n, mood) => (FACES[n] || FACES[0]).draw(mood);
 const SKYLINE = 'M0 240V150l28-24 28 24v-44h46v52l22-18 24 20v-70h12V74h22v16h12v66l30-26 30 26v-46h40v-24l28-20 28 20v60h34v-34l26-22 26 22v114z';
 const windows = (c) => `<g fill="${c}"><path d="M20 158h12v15H20zM68 122h11v14H68zM86 122h11v14H86zM68 150h11v14H68zM160 106h11v14h-11zM178 132h11v14h-11zM216 162h12v15h-12zM262 128h11v14h-11zM306 108h12v15h-12zM330 136h12v15h-12zM392 156h12v15h-12z"/></g>`;
 const town = (fill, win, front) => `<svg class="sky-town" viewBox="0 0 440 240" preserveAspectRatio="xMidYMax slice"><path fill="${fill}" opacity=".5" transform="matrix(1.2 0 0 1.25 -60 -66)" d="${SKYLINE}"/><path fill="${fill}" d="${SKYLINE}"/>${windows(win)}<path fill="${front}" d="M0 214q110-22 220-6t220-4v36H0z"/></svg>`;
@@ -127,7 +104,7 @@ function home() {
 function start() {
   setLook('night');
   document.body.style.overflow = '';
-  for (const id of ['chat', 'clueform', 'flash', 'help']) $(id).hidden = true;
+  for (const id of ['chat', 'clueform', 'flash', 'help', 'pick']) $(id).hidden = true;
   const invited = code;
   const name = h('input', { id: 'name', maxLength: 14, placeholder: 'Your name', autocomplete: 'nickname', value: store.get('party-name') || '' });
   const room = h('input', { id: 'room', maxLength: 4, placeholder: 'Room code', autocapitalize: 'characters', autocomplete: 'off', value: invited, hidden: !!invited, 'aria-label': 'Room code' });
@@ -139,7 +116,7 @@ function start() {
       code = room.value.trim().toUpperCase();
       if (!/^[A-Z]{4}$/.test(code)) { toast('The room code is 4 letters.'); return room.focus(); }
     }
-    send(action, { name: n });
+    send(action, { name: n, look: store.get('party-look') == null ? null : Number(store.get('party-look')) });
   };
   const make = h('button', { className: invited ? 'btn alt' : 'btn', type: 'button', id: 'make', on: () => go('create') }, invited ? 'Start my own room' : 'Create a room');
   const join = h('button', { className: invited ? 'btn' : 'btn alt', type: 'submit', id: 'join' }, invited ? `Join room ${invited}` : 'Join');
@@ -150,7 +127,7 @@ function start() {
   app.replaceChildren(h('div', { className: 'home' }, helpButton(),
     h('h1', { className: 'logo' }, h('span', {}, 'Game'), h('span', {}, 'Night')),
     h('p', { className: 'tag' }, invited ? `You’re invited to room ${invited}` : 'Five party games. One link.'),
-    h('div', { className: 'crew', html: [6, 1, 12, 3, 10].map((n) => `<i>${avatar(n)}</i>`).join('') }),
+    h('div', { className: 'crew', html: [13, 20, 0, 9, 26].map((n) => `<i>${avatar(n)}</i>`).join('') }),
     h('div', { className: 'panel' }, form),
     h('p', { className: 'fine' }, 'Icons by game-icons.net, CC BY 3.0')));
 }
@@ -168,7 +145,7 @@ function people() {
       p.id === S.host && lobby ? h('span', { className: 'crown', title: 'Host', html: icon('vip') }) : null,
       t?.badge ? h('span', { className: 'badge' }, String(t.badge)) : sel ? h('span', { className: 'badge tick' }, '✓') : null);
     if (can) { el.onclick = () => act({ target: p.id }); el.setAttribute('aria-pressed', String(sel)); }
-    if (swapLook) { el.onclick = () => send('look'); el.setAttribute('aria-label', `${p.name}, tap to change your character`); }
+    if (swapLook) { el.onclick = openPick; el.setAttribute('aria-label', `${p.name}, tap to choose your character`); }
     if (lobby && host && !mine) el.append(h('button', { className: 'kick', 'aria-label': `Remove ${p.name}`, on: () => { if (confirm(`Remove ${p.name}?`)) send('kick', { target: p.id }); } }, h('i', {}, '×')));
     return el;
   }));
@@ -222,6 +199,35 @@ function drawHelp(id) {
     h('button', { className: 'btn', on: closeHelp }, S ? 'Back to the game' : 'Close')));
 }
 
+/* ---------- choose a character ---------- */
+let pickFrom = null;
+function openPick() {
+  pickFrom = document.activeElement?.dataset?.key;
+  $('pick').hidden = false; document.body.style.overflow = 'hidden';
+  drawPick(); $('pick').scrollTop = 0; $('pickclose').focus({ preventScroll: true });
+}
+function closePick() {
+  $('pick').hidden = true; document.body.style.overflow = '';
+  if (pickFrom) document.querySelector(`[data-key="${CSS.escape(pickFrom)}"]`)?.focus({ preventScroll: true });
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('pick').hidden) closePick(); });
+function drawPick() {
+  const mine = S.players.find((p) => p.id === S.me.id).look, taken = Object.fromEntries(S.players.filter((p) => p.id !== S.me.id).map((p) => [p.look, p.name]));
+  const sig = JSON.stringify([mine, taken]);
+  if ($('pick').dataset.sig === sig && $('pick').children.length) return;
+  $('pick').dataset.sig = sig;
+  const top = $('pick').scrollTop, key = document.activeElement?.dataset?.face;
+  const choose = async (i) => { if (await send('look', { look: i })) store.set('party-look', i); };
+  const groups = [...new Set(FACES.map((f) => f.group))];
+  $('pick').replaceChildren(h('div', { className: 'pickin' },
+    h('div', { className: 'picktop' }, h('span', { className: 'face', html: avatar(mine) }), h('div', {}, h('h1', { id: 'picktitle' }, FACES[mine].name), h('p', {}, 'Tap anyone to become them')),
+      h('button', { className: 'btn go', id: 'pickclose', on: closePick }, 'Done')),
+    groups.map((g) => h('section', {}, h('h2', {}, g), h('div', { className: 'faces' }, FACES.map((f, i) => f.group === g && h('button', { className: i === mine ? 'me' : '', disabled: i in taken, 'data-face': String(i), 'aria-pressed': String(i === mine), on: () => choose(i) },
+      h('span', { className: 'face', html: f.draw('') }), h('b', {}, f.name), i in taken ? h('small', {}, taken[i]) : null, i === mine ? h('span', { className: 'badge tick' }, '✓') : null)))))));
+  $('pick').scrollTop = top;
+  if (key) $('pick').querySelector(`[data-face="${key}"]`)?.focus({ preventScroll: true });
+}
+
 /* ---------- lobby ---------- */
 function lobby() {
   const host = S.host === S.me.id, n = S.players.length, count = S.count, url = location.origin + '/' + S.code, g = S.game;
@@ -233,6 +239,11 @@ function lobby() {
       h('span', { className: 'cover', html: icon(x.id) }), h('span', { className: 'info' }, h('b', {}, x.name), h('small', {}, x.tagline), h('em', {}, range(x))), on && host ? h('span', { className: 'badge tick' }, '✓') : null);
   }));
   const god = S.players.find((p) => p.id === S.god);
+  const hostRow = host && n > 1 ? h('div', { className: 'panel' }, h('h2', {}, 'Host'), h('p', { className: 'soft', style: 'margin:4px 0 12px' }, 'You pick the game and tap Start. You can hand that to someone else.'),
+    h('select', { id: 'hostpick', 'data-key': 'host', 'aria-label': 'Who is host', onchange: async (e) => {
+      const to = S.players.find((p) => p.id === e.target.value);
+      if (to && confirm(`Make ${to.name} the host?`) && await send('host', { target: to.id })) toast(`${to.name} is the host now.`); else render();
+    } }, S.players.map((p) => h('option', { value: p.id, selected: p.id === S.host }, p.id === S.me.id ? `${p.name} (you)` : p.name)))) : null;
   const godRow = h('div', { className: 'panel' }, h('h2', {}, 'God'), h('p', { className: 'soft', style: 'margin:4px 0 12px' }, god ? `${god.name} sits out, sees every role, runs the timers and tells the story.` : 'Nobody. The app runs the game and everyone plays.'),
     host ? h('select', { id: 'godpick', 'data-key': 'god', 'aria-label': 'Who is god', onchange: (e) => send('god', { target: e.target.value || null }) },
       h('option', { value: '', selected: !god }, 'No god, the app runs it'), S.players.map((p) => h('option', { value: p.id, selected: p.id === S.god }, p.id === S.me.id ? `${p.name} (you)` : p.name))) : null);
@@ -250,8 +261,8 @@ function lobby() {
     h('div', { className: 'ticket' }, h('div', {}, h('small', {}, 'Room code'), h('div', { className: 'code' }, S.code)),
       h('div', { className: 'stack' }, h('a', { className: 'btn wa', href: 'https://wa.me/?text=' + encodeURIComponent(`Join our game night: ${url}`), target: '_blank', rel: 'noopener' }, 'WhatsApp'),
         navigator.share ? h('button', { className: 'btn alt', on: () => navigator.share({ title: 'Game Night', text: 'Join our game night', url }).catch(() => {}) }, 'Share link') : h('button', { className: 'btn alt', on: copy }, 'Copy link'))),
-    h('div', { className: 'bar' }, h('h2', {}, `Players ${n}`), h('span', { className: 'soft' }, 'Tap yours to change it')), people(),
-    h('h2', {}, host ? 'Pick a game' : 'Up next'), menu, h('button', { className: 'btn alt', 'data-key': 'rules', on: () => openHelp(g.id) }, `How to play ${g.name}`), godRow, options);
+    h('h2', {}, `Players ${n}`), people(), h('button', { className: 'btn', 'data-key': 'character', on: openPick }, 'Choose your character'),
+    h('h2', {}, host ? 'Pick a game' : 'Up next'), menu, h('button', { className: 'btn alt', 'data-key': 'rules', on: () => openHelp(g.id) }, `How to play ${g.name}`), hostRow, godRow, options);
 }
 
 /* ---------- any game ---------- */
@@ -366,6 +377,7 @@ function update(state) {
     if (loud && !S.god && S.g?.aloud) speak(S.g.aloud);
   }
   render();
+  if (!$('pick').hidden) { if (S.phase === 'lobby') drawPick(); else closePick(); }
   if (moved) scrollTo(0, 0);
   if (moved && !$('help').hidden) drawHelp($('help').dataset.game); // keep “Right now” true
 }

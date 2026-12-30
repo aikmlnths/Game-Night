@@ -5,8 +5,9 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { randomInt, randomUUID } = require('crypto');
-const { GameError, fail, byId, setPhase, opt, size, SEC } = require('./common');
+const { GameError, fail, byId, setPhase, opt, size, rand, SEC } = require('./common');
 
+const FACES = require('./faces');
 // To add a game, write a file like the others and list it here.
 const GAMES = ['lantern', 'rooms', 'imposter', 'grid', 'mafia'].map((id) => require(`./${id}`));
 const PORT = process.env.PORT || 3000;
@@ -14,7 +15,7 @@ const MAX_PLAYERS = 30;
 const MAX_ROOMS = 2000;
 const ROOM_TTL = 3 * 60 * 60 * SEC;
 const FONT = 'font/woff2';
-const FILES = { '/fonts/title.woff2': ['title.woff2', FONT], '/fonts/body.woff2': ['body.woff2', FONT], '/icons.js': ['icons.js', 'text/javascript; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'] };
+const FILES = { '/fonts/title.woff2': ['title.woff2', FONT], '/fonts/body.woff2': ['body.woff2', FONT], '/icons.js': ['icons.js', 'text/javascript; charset=utf-8'], '/faces.js': ['faces.js', 'text/javascript; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'] };
 const GOD = {
   idea: 'You don’t play. You run the game from your phone, see every secret and tell the story.',
   steps: ['In the lobby, the host picks you under “God”.', 'Read out the line at the top of your screen, or say it in your own words.', 'The list shows every player’s role and what they’ve picked. A green tick means they’re done.', 'Tap the big button at the bottom to move on, such as “End the night” or “Call the vote”. Nothing moves until you do.', 'When something is revealed, only you see it at first. Tell the story, then tap “Show it on every phone”.', 'Start a timer whenever you like. When it runs out, every phone says so, but the game waits for you.'],
@@ -84,12 +85,12 @@ function view(r, me) {
     say: ch.write,
   };
 }
-function addPlayer(r, name) {
+function addPlayer(r, name, want) {
   name = cleanName(name) || fail('Type your name first.');
   if (r.players.length >= MAX_PLAYERS) fail('This room is full.');
   if (r.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) fail('That name is taken. Try another.');
-  let look = 0;
-  while (r.players.some((p) => p.look === look)) look++;
+  const free = FACES.map((_, i) => i).filter((i) => !r.players.some((p) => p.look === i));
+  const look = free.includes(want) ? want : rand(free); // the one they used last time, if it's free
   const p = { look, id: randomUUID().slice(0, 8), token: randomUUID(), name, in: false, d: null, seen: Date.now() };
   r.players.push(p);
   return p;
@@ -125,10 +126,16 @@ const actions = {
     const next = typeof o.def === 'boolean' ? !opt(r, key) : o.values[Math.max(0, Math.min(o.values.length - 1, at))];
     (r.opts[r.game.id] ||= {})[key] = next;
   },
-  look(r, me) { // next character nobody else is using
+  look(r, me, { look }) { // choose a character nobody else has
     lobbyOnly(r);
-    const taken = r.players.map((p) => p.look);
-    do me.look = (me.look + 1) % 40; while (taken.includes(me.look));
+    if (!FACES[look]) fail('No such character.');
+    const by = r.players.find((p) => p.look === look && p !== me);
+    if (by) fail(`${by.name} already has ${FACES[look].name}.`);
+    me.look = look;
+  },
+  host(r, me, { target }) { // hand the room to someone else
+    hostOnly(r, me);
+    r.host = (byId(r, target) || fail('They’ve left.')).id;
   },
   start(r, me) {
     hostOnly(r, me); lobbyOnly(r);
@@ -201,7 +208,7 @@ function handle(body) {
   if (action === 'create') {
     if (rooms.size >= MAX_ROOMS) fail('The server is full. Try again later.');
     const r = { code: newCode(), players: [], host: null, god: null, hush: false, n: 0, suggest: 0, game: GAMES[0], opts: {}, d: {}, step: 0, phase: 'lobby', ends: 0, picks: {}, chat: [], chatN: 0, touched: Date.now() };
-    const me = addPlayer(r, body.name);
+    const me = addPlayer(r, body.name, body.look);
     r.host = me.id;
     rooms.set(r.code, r);
     return { token: me.token, state: view(r, me) };
@@ -210,7 +217,7 @@ function handle(body) {
   if (!r) return { error: 'No room with that code. It may have ended.', gone: true };
   r.touched = Date.now();
   if (action === 'join') {
-    const me = addPlayer(r, body.name);
+    const me = addPlayer(r, body.name, body.look);
     return { token: me.token, state: view(r, me) };
   }
   const me = r.players.find((p) => p.token === token);

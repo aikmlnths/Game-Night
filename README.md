@@ -35,6 +35,7 @@ Run only one instance: rooms are kept in that server's memory. Restarting or red
 
 - Words for Imposter and Clue Grid: `words.js`.
 - Role names, rules and the guides behind the question mark: the top of each game's file, such as `mafia.js`. The god's guide is in `server.js`.
+- Characters: `faces.js`. Each is one `add(...)` line.
 - Colours: the first lines of `style.css`.
 - A new game: add a file like the others and list it at the top of `server.js`. Add its icon to `icons.js`.
 

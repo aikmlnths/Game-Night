@@ -40,7 +40,7 @@ body:has(#chatinput:focus) #dock,body:has(#clue:focus) #dock{display:none}
 .home{display:grid;gap:14px;padding-top:7vh}.home .panel{position:relative;z-index:1;margin-top:-34px;padding:18px}
 .logo{text-align:center;font-size:clamp(72px,23vw,104px);line-height:.82;color:var(--gold);text-shadow:0 5px 0 #c4550a,0 10px 0 #5e1530}.logo span{display:block}.logo span+span{color:#fff6ec;text-shadow:0 5px 0 #d1395c,0 10px 0 #5e1530}
 .tag{text-align:center;font-size:19px;font-weight:800}
-.crew{display:flex;justify-content:center;align-items:flex-end;height:128px}.crew i{width:88px;margin:0 -7px;border-radius:26px 26px 0 0;overflow:hidden;border:4px solid #fff6ec;border-bottom:0;height:104px}.crew i:nth-child(3){width:104px;height:128px;z-index:1}.crew svg{width:100%;display:block}
+.crew{overflow:hidden;display:flex;justify-content:center;align-items:flex-end;height:128px}.crew i{width:88px;margin:0 -7px;border-radius:26px 26px 0 0;overflow:hidden;border:4px solid #fff6ec;border-bottom:0;height:104px}.crew i:nth-child(3){width:104px;height:128px;z-index:1}.crew svg{width:100%;display:block}
 /* players */
 body:not([data-page=home]) .sky-top{opacity:.22}body:not([data-page=home]) .sky-town{height:130px;opacity:.45}body[data-look=vote] .sky-top{opacity:.8!important}
 .people{align-items:start;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 12px;justify-items:center}.people.many{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px}
@@ -79,6 +79,14 @@ details summary{cursor:pointer;min-height:44px;padding:9px 0;font-weight:800}det
 .now{padding:14px 16px;border-radius:18px;background:#3ddc84;color:#04321a}.now b{font:400 19px Title,sans-serif}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:44px;padding:8px 14px;border:2px solid #e3cbb6;border-radius:14px;background:#fff;font-weight:800}.chips [aria-pressed=true]{background:#5a1f7a;border-color:#5a1f7a;color:#fff}
 .roles span.bad{background:#c8213f}
+/* choose a character */
+#pick{position:fixed;inset:0;z-index:7;overflow-y:auto;overscroll-behavior:contain;background:linear-gradient(#2a1145,#4a1f63)}
+.pickin{max-width:560px;margin:auto;padding:0 14px calc(28px + env(safe-area-inset-bottom));display:grid;gap:22px}
+.picktop{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:14px;margin:0 -14px;padding:max(12px,env(safe-area-inset-top)) 14px 14px;background:#2a1145;border-bottom:2px solid #5d3677}.picktop .face{width:76px;flex:none}.picktop div{flex:1}.picktop h1{font-size:26px;color:var(--gold)}.picktop p{font-size:14px;line-height:1.3}.picktop .btn{width:96px;flex:none;min-height:50px;font-size:20px}
+.pickin h2{margin-bottom:12px}
+.faces{align-items:start;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 10px}
+.faces button{position:relative;padding:0;border:0;background:none;text-align:center;color:#fff6ec}.faces b{display:block;margin-top:6px;font:400 14px/1.1 Title,sans-serif}.faces small{display:block;font-size:12px;font-weight:700;color:#ffd35c;overflow-wrap:anywhere}
+.faces button:active:not(:disabled) .face{transform:scale(.94)}.faces .me .face{border-color:var(--gold);box-shadow:0 0 0 4px var(--gold)}.faces button:disabled .face{filter:grayscale(1);opacity:.45}
 /* role card */
 .rolecard{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:min(300px,84vw);min-height:400px;margin:4px auto;padding:20px;border:7px solid #fff6ec;border-radius:30px;text-align:center;color:#fff;background:radial-gradient(circle at 50% 30%,#4fa3ff,#1c4fae 58%,#0f2d70);box-shadow:0 10px 0 #0005,0 22px 40px #0006;animation:flip .45s ease-out}
 .rolecard.Evil,.rolecard.Red{background:radial-gradient(circle at 50% 30%,#ff6a5c,#b01334 55%,#560820)}.rolecard.Grey{background:radial-gradient(circle at 50% 30%,#b9b2c4,#6c6478 58%,#3e3849)}
