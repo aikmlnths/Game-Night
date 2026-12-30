@@ -1,0 +1,259 @@
+// Game Night: party games played through a link. No dependencies: run `node server.js`.
+// Rooms live in memory, so a restart ends any game in progress.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { randomInt, randomUUID } = require('crypto');
+const { GameError, fail, byId, setPhase, opt, size, SEC } = require('./common');
+
+// To add a game, write a file like the others and list it here.
+const GAMES = ['lantern', 'rooms', 'imposter', 'grid', 'mafia'].map((id) => require(`./${id}`));
+const PORT = process.env.PORT || 3000;
+const MAX_PLAYERS = 30;
+const MAX_ROOMS = 2000;
+const ROOM_TTL = 3 * 60 * 60 * SEC;
+const FONT = 'font/woff2';
+const FILES = { '/fonts/title.woff2': ['title.woff2', FONT], '/fonts/body.woff2': ['body.woff2', FONT], '/icons.js': ['icons.js', 'text/javascript; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'] };
+const rooms = new Map();
+
+function newCode() {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  let code;
+  do code = Array.from({ length: 4 }, () => letters[randomInt(letters.length)]).join('');
+  while (rooms.has(code));
+  return code;
+}
+const cleanName = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 14);
+const online = (p) => Date.now() - p.seen < 12 * SEC;
+const playing = (r) => r.phase !== 'lobby';
+function passHost(r) {
+  const next = r.players.find(online) || r.players[0];
+  if (next) r.host = next.id;
+}
+const hostOnly = (r, me) => { if (r.host !== me.id) fail('Only the host can do that.'); };
+const lobbyOnly = (r) => { if (playing(r)) fail('A game is already running.'); };
+
+function channels(r, me) {
+  if (playing(r) && me.id === r.god) return { read: ['town', 'team', 'out'], write: 'town' };
+  if (!playing(r) || r.phase === 'over') return { read: ['town'], write: 'town' };
+  return (me.in && r.game.channels?.(r, me)) || { read: [], write: null };
+}
+// What the god's main button does in each phase.
+const NEXT = { roles: 'Start the game', night: 'End the night', day: 'Call the vote', talk: 'Call the vote', vote: 'Close the vote', result: 'Start the night', round: 'End the round', swap: 'Everyone has moved', guess: 'End the guessing', clue: 'Skip this turn' };
+function godView(r) {
+  const word = (x) => (typeof x === 'number' ? r.d.cells[x].w : x === 'ready' ? 'Ready' : x === 'skip' ? 'No vote' : byId(r, x)?.name);
+  const list = r.players.filter((p) => p.in).map((p) => {
+    const g = r.game.view(r, p), picks = r.picks[p.id] || [];
+    const asked = g.ready || (g.ask && r.phase !== 'round');
+    const need = g.ready ? 1 : Math.min(g.ask?.count || 0, g.ask?.targets.length || 0);
+    return { id: p.id, ...r.game.secret(r, p), pick: picks.map(word).filter(Boolean).join(', '), wait: !!asked && picks.length < need && picks[0] !== 'skip', asked: !!asked };
+  });
+  const g = r.game.view(r, { id: 'god', in: false, d: null });
+  return { title: r.phase === 'roles' ? 'Roles are out' : g.title, look: g.look, sub: '', score: g.score, cells: r.d.cells && r.phase !== 'roles' ? r.d.cells.map((c) => ({ w: c.w, open: c.open, kind: c.kind, marks: [] })) : null,
+    god: { script: g.aloud || '', brief: r.game.brief?.(r) || '', list, next: NEXT[r.phase] || null, hush: r.hush, suggest: r.suggest, clock: r.ends > 0 } };
+}
+function gameView(r, me) {
+  if (me.id === r.god) return godView(r);
+  const g = r.game.view(r, me);
+  if (r.god && r.hush) return { title: 'Phones down', sub: `Listen to ${byId(r, r.god).name}.`, look: 'night', hideTown: true, hush: true };
+  if (r.god && ['day', 'talk'].includes(r.phase)) g.foot = `${byId(r, r.god).name} will call the vote.`;
+  return g;
+}
+// Everything one player is allowed to see. Secrets of others never leave the server.
+function view(r, me) {
+  const ch = r.hush && me.id !== r.god ? { read: [], write: null } : channels(r, me), n = size(r), host = r.host === me.id;
+  return {
+    code: r.code, step: r.step, phase: r.phase, host: r.host, god: r.god, count: n,
+    left: r.ends ? Math.max(0, r.ends - Date.now()) : null,
+    me: { id: me.id, name: me.name, in: me.in, pick: r.picks[me.id] || [] },
+    players: r.players.map((p) => ({ id: p.id, name: p.name, look: p.look, online: online(p), in: p.in })),
+    game: { id: r.game.id, name: r.game.name, rules: r.game.rules, min: r.game.min, max: r.game.max },
+    games: playing(r) ? null : GAMES.map(({ id, name, tagline, min, max }) => ({ id, name, tagline, min, max })),
+    options: playing(r) ? null : r.game.options(n).map(({ key, label, unit = '' }) => { const v = opt(r, key); return { key, label, value: v, text: typeof v === 'boolean' ? (v ? 'On' : 'Off') : v + unit }; }),
+    skip: (host && !r.god && playing(r) && r.phase !== 'over' && r.game.canSkip(r)) || null,
+    g: playing(r) ? gameView(r, me) : null,
+    chat: r.chat.filter((c) => ch.read.includes(c.to)).slice(-60),
+    say: ch.write,
+  };
+}
+function addPlayer(r, name) {
+  name = cleanName(name) || fail('Type your name first.');
+  if (r.players.length >= MAX_PLAYERS) fail('This room is full.');
+  if (r.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) fail('That name is taken. Try another.');
+  let look = 0;
+  while (r.players.some((p) => p.look === look)) look++;
+  const p = { look, id: randomUUID().slice(0, 8), token: randomUUID(), name, in: false, d: null, seen: Date.now() };
+  r.players.push(p);
+  return p;
+}
+function toLobby(r) {
+  r.players.forEach((p) => { p.in = false; p.d = null; });
+  r.d = {};
+  r.hush = false;
+  r.chat = [];
+  setPhase(r, 'lobby');
+}
+
+// With no god, the app runs the game again from where it is.
+function dropGod(r) {
+  r.god = null;
+  if (!playing(r)) return;
+  r.hush = false;
+  r.step++;
+  if (r.phase === 'over') return;
+  r.ends = Date.now() + (r.suggest || 60 * SEC);
+  r.game.check(r);
+}
+const actions = {
+  state() {},
+  game(r, me, { id }) {
+    hostOnly(r, me); lobbyOnly(r);
+    r.game = GAMES.find((g) => g.id === id) || fail('No such game.');
+  },
+  option(r, me, { key, dir }) {
+    hostOnly(r, me); lobbyOnly(r);
+    const o = r.game.options(size(r)).find((x) => x.key === key) || fail('No such option.');
+    const at = o.values.indexOf(opt(r, key)) + (dir < 0 ? -1 : 1);
+    const next = typeof o.def === 'boolean' ? !opt(r, key) : o.values[Math.max(0, Math.min(o.values.length - 1, at))];
+    (r.opts[r.game.id] ||= {})[key] = next;
+  },
+  look(r, me) { // next character nobody else is using
+    lobbyOnly(r);
+    const taken = r.players.map((p) => p.look);
+    do me.look = (me.look + 1) % 40; while (taken.includes(me.look));
+  },
+  start(r, me) {
+    hostOnly(r, me); lobbyOnly(r);
+    const n = size(r), { min, max, name } = r.game;
+    if (n < min || n > max) fail(`${name} needs ${min} to ${max} players.`);
+    r.players.forEach((p) => { p.in = p.id !== r.god; });
+    r.n = n;
+    r.chat = [];
+    r.game.start(r);
+  },
+  act(r, me, body) {
+    if (body.step !== r.step || !playing(r) || r.phase === 'over' || r.hush) return; // tap from a phase that has ended
+    if (!me.in) fail('You’re watching this game.');
+    r.game.act(r, me, body);
+  },
+  god(r, me, { target }) { // choose who runs the game, or hand it back to the app
+    hostOnly(r, me);
+    if (!target) return dropGod(r);
+    lobbyOnly(r);
+    r.god = (byId(r, target) || fail('They’ve left.')).id;
+  },
+  next(r, me, { step }) {
+    if (me.id !== r.god) fail('Only the god can do that.');
+    if (step !== r.step || !playing(r)) return;
+    if (r.hush) { r.hush = false; r.step++; } else if (r.phase !== 'over') r.game.advance(r);
+  },
+  clock(r, me, { set, add }) {
+    if (me.id !== r.god) fail('Only the god can do that.');
+    if (!playing(r)) return;
+    if (set === 0) r.ends = 0;
+    else if (set) r.ends = Date.now() + Math.min(60, Math.max(1, Number(set) || 1)) * 60 * SEC;
+    else if (add && r.ends) r.ends = Math.max(Date.now(), r.ends) + 60 * SEC;
+  },
+  skip(r, me, { step }) {
+    hostOnly(r, me);
+    if (step === r.step && playing(r) && r.game.canSkip(r)) r.game.advance(r);
+  },
+  lobby(r, me) { if (me.id !== r.god) hostOnly(r, me); if (playing(r)) toLobby(r); },
+  chat(r, me, { text }) {
+    const to = channels(r, me).write || fail('You can’t chat right now.');
+    text = String(text ?? '').trim().slice(0, 200);
+    if (!text) return;
+    if (Date.now() - (me.lastChat || 0) < 500) fail('Slow down a little.');
+    me.lastChat = Date.now();
+    r.chat.push({ n: ++r.chatN, name: me.name, to, text });
+    if (r.chat.length > 300) r.chat.shift();
+  },
+  kick(r, me, { target }) {
+    hostOnly(r, me); lobbyOnly(r);
+    if (target === me.id) return;
+    r.players = r.players.filter((p) => p.id !== target);
+    if (r.god === target) r.god = null;
+  },
+  leave(r, me) {
+    r.players = r.players.filter((p) => p !== me);
+    delete r.picks[me.id];
+    for (const id of Object.keys(r.picks)) if (r.picks[id].includes(me.id)) delete r.picks[id];
+    if (r.host === me.id) passHost(r);
+    if (r.god === me.id && r.players.length) dropGod(r);
+    if (!r.players.length) rooms.delete(r.code);
+    else if (me.in && playing(r) && r.phase !== 'over') {
+      if (r.players.some((p) => p.in)) r.game.left(r, me); else toLobby(r);
+    }
+    return { left: true };
+  },
+};
+
+function handle(body) {
+  const { action, token } = body;
+  if (action === 'create') {
+    if (rooms.size >= MAX_ROOMS) fail('The server is full. Try again later.');
+    const r = { code: newCode(), players: [], host: null, god: null, hush: false, n: 0, suggest: 0, game: GAMES[0], opts: {}, d: {}, step: 0, phase: 'lobby', ends: 0, picks: {}, chat: [], chatN: 0, touched: Date.now() };
+    const me = addPlayer(r, body.name);
+    r.host = me.id;
+    rooms.set(r.code, r);
+    return { token: me.token, state: view(r, me) };
+  }
+  const r = rooms.get(String(body.code ?? '').toUpperCase());
+  if (!r) return { error: 'No room with that code. It may have ended.', gone: true };
+  r.touched = Date.now();
+  if (action === 'join') {
+    const me = addPlayer(r, body.name);
+    return { token: me.token, state: view(r, me) };
+  }
+  const me = r.players.find((p) => p.token === token);
+  if (!me) return { error: 'You’re not in this room.', gone: true };
+  me.seen = Date.now();
+  if (!Object.hasOwn(actions, action)) fail('Unknown action.');
+  return actions[action](r, me, body) || { state: view(r, me) };
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const r of rooms.values()) {
+    if (now - r.touched > ROOM_TTL) { rooms.delete(r.code); continue; }
+    try { if (r.ends && now >= r.ends && !r.god) r.game.advance(r); } catch (e) { console.error(e); toLobby(r); }
+    const host = byId(r, r.host);
+    if (!host || now - host.seen > 45 * SEC) passHost(r);
+  }
+}, 500);
+
+const server = http.createServer((req, res) => {
+  const send = (status, type, data) => {
+    res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    res.end(data);
+  };
+  const json = (status, data) => send(status, 'application/json', JSON.stringify(data));
+  const url = req.url.split('?')[0];
+  if (req.method === 'POST' && url === '/api') {
+    let raw = '';
+    req.setEncoding('utf8');
+    req.on('data', (d) => { raw += d; if (raw.length > 4000) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const body = JSON.parse(raw);
+        if (!body || typeof body !== 'object') fail('Bad request.');
+        json(200, handle(body));
+      } catch (e) {
+        if (e instanceof GameError) return json(200, { error: e.message });
+        if (e instanceof SyntaxError) return json(400, { error: 'Bad request.' });
+        console.error(e);
+        json(500, { error: 'Something went wrong on the server.' });
+      }
+    });
+  } else if (req.method !== 'GET') send(405, 'text/plain', 'Not allowed');
+  else if (url === '/health') send(200, 'text/plain', 'ok');
+  else if (Object.hasOwn(FILES, url)) send(200, FILES[url][1], fs.readFileSync(path.join(__dirname, FILES[url][0])));
+  else if (/^\/([a-z]{4})?$/i.test(url)) send(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'index.html')));
+  else send(404, 'text/plain', 'Not found');
+});
+server.listen(PORT, () => {
+  console.log(`Game Night is running.\n  On this computer: http://localhost:${PORT}`);
+  for (const list of Object.values(os.networkInterfaces()))
+    for (const n of list) if (n.family === 'IPv4' && !n.internal) console.log(`  Phones on same Wi-Fi: http://${n.address}:${PORT}`);
+});

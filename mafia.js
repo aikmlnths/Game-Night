@@ -1,0 +1,133 @@
+const { SEC, rand, shuffle, inGame, living, byId, names, setPhase, opt, choose, picked, tally } = require('./common');
+
+const ROLES = {
+  mafia: ['Mafia', 'Each night, agree with the other mafia on one person to kill. By day, act innocent.'],
+  detective: ['Detective', 'Each night, check one person and learn whether they are mafia.'],
+  doctor: ['Doctor', 'Each night, protect one person from the mafia. You can protect yourself.'],
+  villager: ['Villager', 'You have no night power. Listen, spot the liars and vote them out.'],
+};
+const PROMPT = {
+  mafia: 'Pick who dies tonight. If the mafia disagree, the most-picked person dies.',
+  detective: 'Pick someone to check. You’ll see the answer in the morning.',
+  doctor: 'Pick someone to protect. You can pick yourself.',
+  villager: 'Pick who you suspect. It’s a private guess that keeps every phone equally busy.',
+};
+const maxMafia = (n) => Math.max(1, Math.ceil(n / 2) - 1);
+const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
+const was = (role) => (role === 'mafia' ? 'mafia' : role === 'villager' ? 'a villager' : `the ${role}`);
+
+const killsLeft = (r) => Math.min(opt(r, 'kills'), living(r).filter((p) => p.d.role !== 'mafia').length);
+function askFor(r, me) {
+  if (!me.d.alive) return null;
+  const all = living(r);
+  if (r.phase === 'night') return { count: me.d.role === 'mafia' ? killsLeft(r) : 1, targets: all.filter((p) => (p !== me || me.d.role === 'doctor') && !(me.d.role === 'mafia' && p.d.role === 'mafia')).map((p) => p.id) };
+  if (r.phase === 'vote') return { count: 1, targets: all.filter((p) => p !== me).map((p) => p.id), skip: 'Vote nobody out' };
+  return null;
+}
+function won(r) {
+  const all = living(r), bad = all.filter((p) => p.d.role === 'mafia').length;
+  if (bad && bad < all.length - bad) return false;
+  r.d.winner = bad ? 'mafia' : 'town';
+  setPhase(r, 'over');
+  return true;
+}
+function endNight(r) {
+  const pickers = (role) => living(r).filter((p) => p.d.role === role && r.picks[p.id]);
+  const { count } = tally(pickers('mafia').flatMap((p) => r.picks[p.id].map((id) => [id])));
+  const targets = shuffle(Object.keys(count)).sort((a, b) => count[b] - count[a]).slice(0, killsLeft(r));
+  const saved = pickers('doctor').map((p) => r.picks[p.id][0]);
+  for (const p of pickers('detective')) {
+    const s = byId(r, r.picks[p.id][0]);
+    if (s) p.d.notes.push(`Night ${r.d.day}: ${s.name} is ${s.d.role === 'mafia' ? '' : 'not '}mafia.`);
+  }
+  const dead = targets.filter((id) => !saved.includes(id)).map((id) => byId(r, id));
+  dead.forEach((p) => { p.d.alive = false; });
+  r.d.news = dead.length ? dead.map((p) => `${p.name} was killed in the night. They were ${was(p.d.role)}.`).join(' ')
+    : targets.length ? 'The mafia struck, but the doctor saved their target.' : 'A quiet night. Nobody died.';
+  if (!won(r)) setPhase(r, 'day', opt(r, 'minutes') * 60 * SEC);
+}
+function endVote(r) {
+  const { count, leaders } = tally(Object.values(r.picks).map((x) => [x[0]]));
+  const out = leaders.length === 1 && leaders[0] !== 'skip' ? byId(r, leaders[0]) : null;
+  if (out) out.d.alive = false;
+  r.d.news = out ? `${out.name} was voted out with ${count[out.id]} vote${count[out.id] === 1 ? '' : 's'}. They were ${was(out.d.role)}.`
+    : leaders.length > 1 ? 'The vote was tied, so nobody goes.' : 'The town voted nobody out.';
+  if (!won(r)) setPhase(r, 'result', 9 * SEC);
+}
+
+const game = {
+  id: 'mafia', name: 'Mafia', min: 4, max: 30,
+  tagline: 'The classic. Mafia kill at night, the town votes by day.',
+  rules: ['Everyone gets a secret role. A few are mafia, the rest are the town.',
+    'At night the mafia pick someone to kill, the doctor protects one person and the detective checks one.',
+    'By day, talk it out and vote someone out. A tie means nobody goes.',
+    'The town wins when all the mafia are out. The mafia win when they are at least half of those left.'],
+  options: (n) => [
+    { key: 'mafia', label: 'Mafia', values: range(maxMafia(n)), def: Math.max(1, Math.floor(n / 4)) },
+    ...(n >= 12 ? [{ key: 'kills', label: 'Kills each night', values: [1, 2], def: n >= 18 ? 2 : 1 }] : []),
+    { key: 'minutes', label: 'Discussion', values: [1, 2, 3, 5, 8], def: 3, unit: ' min' },
+    { key: 'doctor', label: 'Doctor', values: [false, true], def: true },
+    { key: 'detective', label: 'Detective', values: [false, true], def: true },
+  ],
+  start(r) {
+    const ps = inGame(r), roles = Array(opt(r, 'mafia')).fill('mafia');
+    if (opt(r, 'detective')) roles.push('detective');
+    if (opt(r, 'doctor')) roles.push('doctor');
+    while (roles.length < ps.length) roles.push('villager');
+    const dealt = shuffle(roles);
+    ps.forEach((p, i) => { p.d = { role: dealt[i], alive: true, notes: [] }; });
+    r.d = { day: 0, news: '', winner: null };
+    setPhase(r, 'roles', 60 * SEC);
+  },
+  advance(r) {
+    if (r.phase === 'roles' || r.phase === 'result') { r.d.day++; r.d.news = ''; setPhase(r, 'night', 60 * SEC); }
+    else if (r.phase === 'night') endNight(r);
+    else if (r.phase === 'day') setPhase(r, 'vote', 60 * SEC);
+    else if (r.phase === 'vote') endVote(r);
+  },
+  act(r, me, { target }) {
+    if (r.phase === 'roles' || r.phase === 'day') { if (me.d.alive && target === 'ready') r.picks[me.id] = ['ready']; }
+    else choose(r, me, askFor(r, me), target);
+    game.check(r);
+  },
+  hush: ['day', 'result', 'over'],
+  secret: (r, p) => ({ role: ROLES[p.d.role][0], art: p.d.role, bad: p.d.role === 'mafia', dead: !p.d.alive, note: p.d.notes.at(-1) }),
+  check(r) {
+    if (r.god) return;
+    const need = living(r).length, done = living(r).filter((p) => picked(r, p, r.phase === 'night' ? askFor(r, p).count : 1)).length;
+    if (r.phase === 'day' ? done > need / 2 : ['roles', 'night', 'vote'].includes(r.phase) && done >= need) game.advance(r);
+  },
+  left(r) { if (!won(r)) game.check(r); },
+  canSkip: (r) => r.phase === 'day' && 'Start the vote now',
+  channels(r, me) {
+    if (!me.d.alive) return { read: ['town', 'out'], write: 'out' };
+    const bad = me.d.role === 'mafia';
+    return { read: bad ? ['town', 'team'] : ['town'], write: r.phase === 'night' ? (bad ? 'team' : null) : r.phase === 'roles' ? null : 'town' };
+  },
+  view(r, me) {
+    const { phase, d } = r, over = phase === 'over', bad = me.d?.role === 'mafia', alive = !!me.d?.alive;
+    const { count } = phase === 'vote' ? tally(Object.values(r.picks).map((x) => [x[0]])) : { count: {} };
+    const marks = phase === 'night' && bad ? tally(living(r).filter((p) => p.d.role === 'mafia' && r.picks[p.id]).flatMap((p) => r.picks[p.id].map((id) => [id]))).count : {};
+    const tiles = {};
+    for (const p of inGame(r)) {
+      const show = over || !p.d.alive || (phase === 'night' && bad && p !== me && p.d.role === 'mafia');
+      tiles[p.id] = { dead: !p.d.alive, note: show ? ROLES[p.d.role][0] : '', badge: count[p.id] || marks[p.id] || 0 };
+    }
+    const need = living(r).length, done = living(r).filter((p) => picked(r, p, phase === 'night' ? askFor(r, p).count : 1)).length;
+    const mates = bad ? inGame(r).filter((p) => p !== me && p.d.role === 'mafia') : [];
+    const t = {
+      roles: ['Your secret role', ''], night: [`Night ${d.day}`, alive ? (bad && killsLeft(r) > 1 ? 'Pick two people who die tonight. If the mafia disagree, the most-picked die.' : PROMPT[me.d.role]) : 'You’re out. Don’t give anything away.'],
+      day: [`Day ${d.day}`, d.news], vote: ['Who goes?', alive ? 'Tap someone to vote. You can change it until everyone has voted.' : 'You’re out, so you can’t vote.'],
+      result: ['The vote is in', d.news], over: [d.winner === 'town' ? 'The town wins' : 'The mafia win', d.news],
+    }[phase];
+    return {
+      title: t[0], sub: t[1], look: { day: 'day', vote: 'vote', result: 'vote', over: d.winner === 'town' ? 'day' : 'vote' }[phase] || 'night',
+      card: me.d && { art: me.d.role, name: ROLES[me.d.role][0], help: ROLES[me.d.role][1], bad, extra: mates.length ? `With you: ${names(mates)}` : '' },
+      notes: me.d?.notes || [], tiles, ask: me.d && askFor(r, me),
+      ready: alive && { roles: 'I’m ready', day: 'Ready to vote' }[phase],
+      foot: { night: `${done} of ${need} have chosen.`, vote: `${done} of ${need} have voted.`, day: `Voting starts when more than half are ready. ${done} of ${need} so far.` }[phase] || '',
+      aloud: { roles: 'Look at your role. Keep it secret.', night: 'Night falls. Everyone, look at your phone and choose.', day: `Good morning. ${d.news}`, vote: 'Time to vote.', result: d.news, over: `${d.news} ${d.winner === 'town' ? 'The town wins!' : 'The mafia win!'}` }[phase],
+    };
+  },
+};
+module.exports = game;

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Game Night: party games by link</title>
+<meta name="description" content="Tap to join. Nothing to install.">
+<meta property="og:title" content="Join my game night">
+<meta property="og:description" content="Tap the link, type your name, and play. Nothing to install.">
+<meta name="theme-color" content="#24101f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b51f33'/><path d='M5 21h22v3H5zM9 20l2-11h10l2 11z' fill='%23fff3e8'/></svg>">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-look="night">
+<div id="scene" aria-hidden="true"></div>
+<main>
+  <div id="app"></div>
+  <form id="clueform" hidden>
+    <input id="clue" maxlength="24" placeholder="One-word clue" autocomplete="off" aria-label="One-word clue">
+    <input id="cluenum" type="number" inputmode="numeric" min="1" max="7" value="2" aria-label="How many words">
+    <button class="btn">Give this clue</button>
+  </form>
+  <details class="chat panel" id="chat" hidden>
+    <summary id="chattitle">Chat</summary>
+    <div id="msgs" aria-live="polite"></div>
+    <form id="chatform"><input id="chatinput" maxlength="200" autocomplete="off" enterkeyhint="send" aria-label="Message"><button class="btn">Send</button></form>
+  </details>
+</main>
+<div id="dock"></div>
+<button id="flash" type="button" hidden></button>
+<div id="toast" role="status" hidden></div>
+<script src="/icons.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

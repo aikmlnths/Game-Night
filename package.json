@@ -1,0 +1,9 @@
+{
+  "name": "game-night",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Party games for a group, played in the phone browser through a link",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
