@@ -12,7 +12,7 @@ const game = {
   tagline: 'Everyone knows the secret word except the imposter. Quick and funny.',
   help: {
     idea: 'Everyone sees the same secret word, except the imposter, who only sees the category. Find the imposter without giving the word away.',
-    steps: ['Everyone taps their card to see the word. The imposter sees “Imposter” and the category.',
+    steps: ['Everyone presses and holds to see the word. The imposter sees “Imposter” and the category.',
       'Go around in the order on the screen. Each person says one word or short clue about the secret word.',
       'Do two laps, or one with a big group. Then argue about whose clue was odd.',
       'Vote for who you think is the imposter. Votes stay hidden until everyone is done.',
@@ -22,7 +22,7 @@ const game = {
       'Ravi is the imposter. He only knows the category is Places, so he says “crowded”.',
       'Most people vote for Ravi. He’s caught, looks at the list and guesses Zoo. The group wins.'],
     tips: ['Don’t say the word itself. A clue like “sand” is nearly too easy, so try something only people who know the word would link to it.', 'With 10 or more players there are usually two or more imposters, and they don’t know each other.'],
-    now: { roles: 'Tap the card to see your word, then tap “I’m ready”.', talk: 'Say one clue each, in the order shown. Then discuss who sounded unsure.', vote: 'Tap the person you think is the imposter.', guess: 'The caught imposter picks one word from the list. Everyone else, don’t react.', over: 'The game is over. Look for the imposters in the list.' },
+    now: { roles: 'Press and hold the pad to see your word, then tap “I’m ready”.', talk: 'Say one clue each, in the order shown. Then discuss who sounded unsure.', vote: 'Tap the person you think is the imposter.', guess: 'The caught imposter picks one word from the list. Everyone else, don’t react.', over: 'The game is over. Look for the imposters in the list.' },
   },
   options: (n) => [
     { key: 'imposters', label: 'Imposters', values: [1, 2, 3, 4].slice(0, n >= 18 ? 4 : n >= 10 ? 3 : n >= 7 ? 2 : 1), def: n >= 18 ? 3 : n >= 10 ? 2 : 1 },
@@ -91,8 +91,8 @@ const game = {
     }[phase];
     return {
       title: t[0], sub: t[1], look: { talk: 'day', vote: 'vote', guess: 'vote', over: d.winner === 'crew' ? 'day' : 'vote' }[phase] || 'night',
-      card: me.d && (imp(me) ? { art: 'imposter', name: 'Imposter', bad: true, help: `You don’t know the word. The category is ${d.cat}. Blend in.`, extra: count > 1 ? `There are ${count} imposters. You don’t know who else is one.` : '' }
-        : { art: 'word', name: d.word, help: `Category: ${d.cat}. Prove you know it without giving it away.`, extra: count > 1 ? `There are ${count} imposters.` : '' }),
+      card: me.d && (imp(me) ? { art: 'imposter', name: 'Imposter', tiny: `Category: ${d.cat}. Imposters: ${count}.` }
+        : { art: 'word', name: d.word, tiny: `Category: ${d.cat}. Imposters: ${count}.` }),
       cardLabel: 'word',
       notes: [], tiles, order: phase === 'talk' ? order.map((p) => p.name) : null, ask: me.d && askFor(r, me),
       ready: me.d && { roles: 'I’m ready', talk: 'Ready to vote' }[phase],

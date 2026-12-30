@@ -94,11 +94,16 @@ details summary{cursor:pointer;min-height:44px;padding:9px 0;font-weight:800}det
 .faces button{position:relative;padding:0;border:0;background:none;text-align:center;color:#fff6ec}.faces b{display:block;margin-top:6px;font:400 14px/1.1 Title,sans-serif}.faces small{display:block;margin-top:5px;font-size:12px;font-weight:700;color:#ffd35c;overflow-wrap:anywhere}
 .faces button:active:not(:disabled) .face{transform:scale(.94)}.faces .me .face{border-color:var(--gold);box-shadow:0 0 0 4px var(--gold)}.faces button:disabled .face{filter:grayscale(1);opacity:.45}
 /* role card */
-.rolecard{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:min(300px,84vw);min-height:400px;margin:4px auto;padding:20px;border:7px solid #fff6ec;border-radius:30px;text-align:center;color:#fff;background:radial-gradient(circle at 50% 30%,#4fa3ff,#1c4fae 58%,#0f2d70);box-shadow:0 10px 0 #0005,0 22px 40px #0006;animation:flip .45s ease-out}
-.rolecard.Evil,.rolecard.Red{background:radial-gradient(circle at 50% 30%,#ff6a5c,#b01334 55%,#560820)}.rolecard.Grey{background:radial-gradient(circle at 50% 30%,#b9b2c4,#6c6478 58%,#3e3849)}
-.rolecard.back{background:repeating-linear-gradient(45deg,#6a2fb8 0 18px,#5c27a3 18px 36px)}.rolecard .art{width:150px;height:150px;filter:drop-shadow(0 7px 0 #0004)}
-.rolecard strong{font-size:38px;line-height:1}.rolecard p{font-weight:700}.rolecard .extra{width:100%;padding:10px 12px;border-radius:14px;background:#0004;font-size:15px}.rolecard .hide{font-size:14px;margin-top:4px}
-@keyframes flip{from{transform:perspective(900px) rotateY(80deg)}}
+/* hold to peek */
+.peek{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}.peek .how{font-size:16px;font-weight:800}
+.slot{width:min(260px,72vw);min-height:58px;margin-top:8vh;border:2px dashed var(--line);border-radius:12px;display:grid;align-content:center;font-size:13px;font-weight:700;line-height:1.35;color:var(--soft)}.slot b{font:800 15px/1.3 Body,sans-serif}.slot span{display:block}
+.peek.big .slot{font-size:17px}.peek.big .slot b{font-size:21px}
+.pad{width:100%;max-width:330px;height:190px;border:0;border-radius:28px;background:#2a1a3a;color:#f3e8f8;font:400 24px Title,sans-serif;display:grid;place-content:center;justify-items:center;gap:8px;touch-action:none;-webkit-touch-callout:none;box-shadow:inset 0 0 0 3px #6a4585}.pad svg{width:70px;height:70px;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round}
+body.holding,body.holding #scene{background:#000}body.holding #scene>*,body.holding header,body.holding .head,body.holding #dock,body.holding #chat,body.holding .how,body.holding .link,body.holding .stack>:not(.peek){visibility:hidden}
+body.holding .slot{border-color:transparent;color:#827c88}body.holding .slot b{color:#96909c}body.holding .pad{background:#0b090d;color:#26212b;box-shadow:none;outline:0}
+/* eyes closed */
+body.dark,body.dark #scene{background:#000}body.dark #scene>*{display:none}.asleep{min-height:66vh;display:grid;align-content:center;gap:10px;text-align:center;color:#77707e}.asleep h1{color:#8f8797}body.dark header{opacity:.45}
+.told{margin:7vh auto;font:400 30px/1.2 Title,sans-serif;text-align:center}.tell{display:grid;gap:4px;text-align:center}.tell h2{font-size:26px}
 /* god's phone */
 select{width:100%;min-height:54px;padding:10px 14px;border:2px solid var(--line);border-radius:16px;background:#fff;color:#2a1033;font:800 17px Body,sans-serif}
 .script{background:#fff6ec;color:#3b1230;border-radius:20px;padding:14px 18px;box-shadow:0 5px 0 #0004}.script b{font-size:14px;color:#a01c3a}.script p{font-size:21px;line-height:1.35;font-weight:800;margin-top:2px}
@@ -106,6 +111,9 @@ select{width:100%;min-height:54px;padding:10px 14px;border:2px solid var(--line)
 .secrets{list-style:none;padding:0;display:grid;gap:8px}.secrets li{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 8px;border-radius:18px;background:var(--panel);border:2px solid var(--line)}.secrets .face{width:52px;flex:none}.secrets div{flex:1}.secrets div>b{font:400 18px/1.1 Title,sans-serif;margin-right:8px}.secrets small{display:block;font-size:14px;line-height:1.3;color:var(--soft);margin-top:3px}
 .secrets .dead .face{filter:grayscale(1)}.secrets .dead div>b{text-decoration:line-through}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px 2px 6px;border-radius:12px;background:#2a66bd;color:#fff;font-size:14px;font-weight:800;vertical-align:middle}.chip.bad{background:#c8213f}.chip i{width:20px;height:20px}
+.chip.tag{background:#ffc83d;color:#3a1b00;padding:2px 10px;margin:4px 6px 0 4px}
+.round{font:400 19px/1 Title,sans-serif!important;color:var(--gold);margin:0 auto}[data-look=day] .round{color:#a01c3a}
+.log ul{padding-left:20px;margin-top:4px}.log li{line-height:1.4}.log details{margin-top:6px}.ask{border-color:#ffc83d;display:grid;gap:12px;padding-bottom:20px}.ask b{font-size:18px}
 .state{flex:none;width:30px;height:30px;border-radius:15px;background:var(--line);text-align:center;font-weight:900;line-height:28px}.state.ok{background:#1fae63;color:#fff}
 /* clue grid */
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 7px}

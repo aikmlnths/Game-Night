@@ -2,7 +2,7 @@
 {
 const $ = (id) => document.getElementById(id);
 const app = $('app');
-let late = false, notesOpen = false, S = null, last = '', token = null, code = '', deadline = 0, shown = false, seen = false, busy = false, timer = 0, misses = 0, epoch = 0, loud = false;
+let granted = false, late = false, notesOpen = false, S = null, last = '', token = null, code = '', deadline = 0, shown = false, seen = false, busy = false, timer = 0, misses = 0, epoch = 0, loud = false;
 
 /* ---------- small helpers ---------- */
 function h(tag, props = {}, ...kids) {
@@ -150,12 +150,37 @@ function people() {
     return el;
   }));
 }
+/* The role is only on screen while a thumb is on the pad: one small dim word on black,
+   with the same layout for every role, so the next seat can't tell them apart. */
+let holding = false, dirty = false;
 function card(c) {
-  const tone = c.team || (c.bad ? 'Evil' : 'Good');
-  if (!shown) return h('button', { className: 'rolecard back', 'data-key': 'card', on: () => { shown = seen = true; render(); } }, h('span', { className: 'art', html: icon('back') }), h('strong', {}, 'Tap to reveal'), h('p', {}, 'Make sure nobody can see your screen'));
-  return h('button', { className: 'rolecard ' + tone, 'data-key': 'card', on: () => { shown = false; render(); } },
-    h('span', { className: 'art', html: icon(c.art) }), h('strong', {}, c.name), h('p', {}, c.help), c.extra ? h('p', { className: 'extra' }, c.extra) : null, h('p', { className: 'hide' }, 'Tap to hide'));
+  const slot = h('div', { className: 'slot' }, 'look here');
+  const show = () => {
+    if (holding) return;
+    holding = true; seen = true;
+    document.body.classList.add('holding');
+    slot.replaceChildren(h('b', {}, c.name), h('span', {}, c.tiny || [c.help, c.extra].filter(Boolean).join(' ')), ...(c.notes || []).map((x) => h('span', {}, x)));
+  };
+  const hide = () => {
+    if (!holding) return;
+    holding = false;
+    document.body.classList.remove('holding');
+    slot.textContent = 'look here';
+    if (dirty || S.phase === 'roles') { dirty = false; render(); }
+  };
+  const pad = h('button', { className: 'pad', type: 'button', 'data-key': 'card', html: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 12c-9 0-16 7-16 17v8M32 12c9 0 16 7 16 17v12M24 48V30c0-5 3-9 8-9s8 4 8 9v20M32 30v24M16 45v3M48 48v2"/></svg>Press and hold' });
+  pad.onpointerdown = (e) => { e.preventDefault(); pad.focus({ preventScroll: true }); try { pad.setPointerCapture(e.pointerId); } catch {} show(); };
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) pad.addEventListener(n, hide);
+  pad.onkeydown = (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); show(); } };
+  pad.onkeyup = hide;
+  pad.oncontextmenu = (e) => e.preventDefault();
+  hidePeek = hide;
+  const big = store.get('party-big') === '1';
+  return h('div', { className: 'peek' + (big ? ' big' : '') }, h('p', { className: 'how' }, 'Cup your hand over the box, then hold the pad.'), slot, pad,
+    h('button', { className: 'link', 'data-key': 'big', on: () => { store.set('party-big', big ? null : '1'); render(); } }, big ? 'Use smaller text' : 'Can’t read it? Use bigger text'));
 }
+let hidePeek = () => {};
+document.addEventListener('visibilitychange', () => { if (document.hidden) hidePeek(); });
 function flash(big, small, colour, art) {
   $('flash').className = colour;
   $('flash').replaceChildren(h('span', { className: 'art', html: icon(art) }), h('b', {}, big), h('span', {}, small), h('span', {}, 'Tap to close'));
@@ -290,7 +315,7 @@ function lobby() {
   }), h('div', { className: 'set' }, h('span', {}, 'Read announcements aloud on this phone'),
     h('button', { className: 'tog', 'data-key': 'loud', 'aria-pressed': String(loud), 'aria-label': 'Read announcements aloud on this phone', on: () => { loud = !loud; if (loud) speak('Sound is on.'); render(); } }, loud ? 'On' : 'Off')));
   const short = g.min - count;
-  setDock(host ? h('button', { className: 'btn go', 'data-key': 'start', disabled: short > 0 || count > g.max, on: () => send('start') }, short > 0 ? `Need ${short} more player${short === 1 ? '' : 's'}` : count > g.max ? `Too many players for ${g.name}` : `Start ${g.name}`)
+  setDock(host ? h('button', { className: 'btn go', 'data-key': 'start', disabled: short > 0 || count > g.max, on: () => { if (g.id === 'mafia' && !S.god) speak('Get ready.'); send('start'); } }, short > 0 ? `Need ${short} more player${short === 1 ? '' : 's'}` : count > g.max ? `Too many players for ${g.name}` : `Start ${g.name}`)
     : h('p', { className: 'wait' }, 'Waiting for the host to start'));
   return h('div', { className: 'stack' },
     h('div', { className: 'ticket' }, h('div', {}, h('small', {}, 'Room code'), h('div', { className: 'code' }, S.code)),
@@ -322,18 +347,25 @@ function godScreen(g) {
   setDock(x.hush ? h('button', { className: 'btn', 'data-key': 'next', on: next }, 'Show it on every phone')
     : over ? h('button', { className: 'btn go', 'data-key': 'lobby', on: () => send('lobby') }, 'Play again') : h('button', { className: 'btn go', 'data-key': 'next', on: next }, x.next));
   const info = Object.fromEntries(x.list.map((p) => [p.id, p]));
-  return h('div', { className: 'stack' }, h('div', { className: 'head' }, h('h1', {}, g.title)),
+  const lines = (l) => h('ul', {}, l.lines.map((t) => h('li', {}, t)));
+  const log = x.log || [], now = log.at(-1), before = log.slice(0, -1).reverse();
+  return h('div', { className: 'stack' }, h('div', { className: 'head' }, g.round && h('p', { className: 'round' }, g.round), h('h1', {}, g.title)),
+    x.asks.map((q) => h('div', { className: 'panel ask' }, h('b', {}, `${q.name} wants to see their role`), h('div', { className: 'row' },
+      h('button', { className: 'btn', 'data-key': 'yes' + q.id, on: () => send('look_answer', { target: q.id, yes: true }) }, 'Allow'), h('button', { className: 'btn alt', 'data-key': 'no' + q.id, on: () => send('look_answer', { target: q.id, yes: false }) }, 'No')))),
     h('div', { className: 'script' }, h('b', {}, x.hush ? 'Only you can see this. Tell the story.' : 'Read this out'), h('p', {}, x.script)),
     x.brief ? h('p', { className: 'foot' }, x.brief) : null,
-    over || x.hush || S.phase === 'result' ? null : h('div', { className: 'panel clockrow' }, h('b', {}, 'Timer'), x.clock
+    now?.lines.length ? h('div', { className: 'panel log' }, h('h2', {}, `Round ${now.round}`), lines(now), before.length ? h('details', { 'data-key': 'log' }, h('summary', {}, 'Earlier rounds'), before.map((l) => [h('h2', {}, `Round ${l.round}`), lines(l)])) : null) : null,
+    x.tell ? h('div', { className: 'panel tell' }, h('p', {}, x.tell.who), h('h2', {}, x.tell.text), h('p', {}, 'The detective knows this now.')) : null,
+    over || x.hush || ['night', 'result'].includes(S.phase) ? null : h('div', { className: 'panel clockrow' }, h('b', {}, 'Timer'), x.clock
       ? [h('button', { className: 'btn alt', 'data-key': 'add', on: () => send('clock', { add: 1 }) }, 'Add 1 min'), h('button', { className: 'btn alt', 'data-key': 'stopc', on: () => send('clock', { set: 0 }) }, 'Stop')]
       : [...new Set([1, mins, mins + 2])].sort((a, b) => a - b).map((m) => h('button', { className: 'btn alt', 'data-key': 'm' + m, on: () => send('clock', { set: m }) }, `${m} min`))),
     g.score ? h('div', { className: 'score' }, ['Red', 'Blue'].map((t) => h('span', { className: t }, t, h('b', {}, String(g.score[t])), 'left'))) : null,
     g.cells ? clueGrid(g) : null,
     asked && !over && !x.hush ? h('p', { className: 'foot' }, waiting.length ? `${asked - waiting.length} of ${asked} ${['day', 'talk'].includes(S.phase) ? 'are ready to vote' : 'are done'}` : 'Everyone is done') : null,
-    h('ul', { className: 'secrets' }, S.players.filter((p) => info[p.id]).map((p) => {
+    h('ul', { className: 'secrets' }, S.players.filter((p) => info[p.id]).sort((p, q) => (S.phase === 'night' ? info[q.id].asked - info[p.id].asked : 0)).map((p) => {
       const s = info[p.id];
       return h('li', { className: s.dead ? 'dead' : '' }, h('span', { className: 'face', html: avatar(p.look, s.dead ? 'out' : '') }), h('div', {}, h('b', {}, p.name), h('span', { className: 'chip' + (s.bad ? ' bad' : '') }, h('i', { html: icon(s.art) }), s.role),
+        (s.tags || []).map((t) => h('span', { className: 'chip tag' }, t)),
         s.pick && s.pick !== 'Ready' ? h('small', {}, `Picked ${s.pick}`) : null, s.note && S.phase !== 'night' ? h('small', {}, s.note) : null),
         s.asked && !over && !x.hush ? h('span', { className: 'state' + (s.wait ? '' : ' ok') }, s.wait ? '…' : '✓') : null);
     })),
@@ -347,13 +379,16 @@ function screen() {
   setDock(
     extra.length && extra.length < 3 ? h('div', { className: 'row' }, extra.map(btn)) : null,
     g.guessing ? guessBar(g) : null,
+    g.told ? h('button', { className: 'btn go', 'data-key': 'seen', on: () => act({ target: 'seen' }) }, 'Got it, closing my eyes') : null,
     g.ask?.skip ? h('button', { className: S.me.pick[0] === 'skip' ? 'btn' : 'btn alt', 'data-key': 'skipvote', on: () => act({ target: 'skip' }) }, g.ask.skip) : null,
     g.ready && (!reveal || seen || readyDone) ? h('button', { className: 'btn go', 'data-key': 'ready', disabled: readyDone, on: () => act({ target: 'ready' }) }, readyDone ? 'Waiting for the others' : g.ready) : null,
     over ? (host && !g.hush ? h('button', { className: 'btn go', 'data-key': 'lobby', on: () => send('lobby') }, 'Play again') : g.hush ? null : h('p', { className: 'wait' }, 'Waiting for the next game')) : null);
+  if (g.sleep) return h('div', { className: 'asleep' }, h('h1', {}, g.title), h('p', {}, g.sub));
   return h('div', { className: 'stack' },
     over && !g.hush ? h('div', { className: 'trophy', html: icon('trophy') + Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${BG[i % 8]};animation-delay:${(i % 7) * 0.18}s"></i>`).join('') }) : null,
-    h('div', { className: 'head' }, h('h1', {}, g.title), (g.sub || !S.me.in) && h('p', {}, S.me.in || g.hush ? g.sub : 'You’re watching. You’ll be in the next game.')),
+    h('div', { className: 'head' }, g.round && h('p', { className: 'round' }, g.round), h('h1', {}, g.title), (g.sub || !S.me.in) && h('p', {}, S.me.in || g.hush ? g.sub : 'You’re watching. You’ll be in the next game.')),
     g.card && (reveal || shown) ? card(g.card) : null,
+    g.told ? h('p', { className: 'told' }, g.told) : null,
     g.score ? h('div', { className: 'score' }, ['Red', 'Blue'].map((t) => h('span', { className: t }, t, h('b', {}, String(g.score[t])), 'left'))) : null,
     g.cells ? clueGrid(g) : null,
     g.noNotes || (g.notes?.length && !g.cells && !over) ? h('button', { className: 'panel notes', 'data-key': 'notes', 'aria-expanded': String(notesOpen), on: () => { notesOpen = !notesOpen; render(); } },
@@ -371,14 +406,20 @@ function screen() {
 }
 
 function render() {
+  if (holding) { dirty = true; return; } // never redraw under a thumb
   const key = document.activeElement?.dataset?.key, look = S.g?.look || 'night', g = S.g;
   setLook(look);
   delete document.body.dataset.page;
   const open = [...app.querySelectorAll('details[open]')].map((d) => d.dataset.key);
-  const peek = g?.card && !['roles', 'over'].includes(S.phase);
+  const asking = g?.askLook && g.askLook !== 'ok' && !g.sleep && !(S.phase === 'night' && S.game.id === 'mafia');
+  if (g?.askLook === 'ok' && !granted) { granted = true; shown = true; toast(`${S.players.find((p) => p.id === S.god)?.name} said yes. You have 30 seconds.`); }
+  if (g?.askLook !== 'ok') { if (granted) shown = false; granted = false; }
+  const peek = g?.card && !['roles', 'over'].includes(S.phase) && !g.sleep && !(S.phase === 'night' && S.game.id === 'mafia');
+  document.body.classList.toggle('dark', !!g?.sleep);
   app.replaceChildren(h('header', {},
     S.left != null ? h('span', { className: 'clock', id: 'clock' }) : h('span', { className: 'soft' }, g ? S.game.name : 'Lobby'),
-    peek ? h('button', { className: 'link', 'data-key': 'peek', on: () => { shown = !shown; render(); } }, `${shown ? 'Hide' : 'Show'} my ${g.cardLabel || 'role'}`) : null,
+    asking ? h('button', { className: 'link', 'data-key': 'ask', disabled: g.askLook === 'wait', on: () => send('look_ask') }, { wait: 'Asked the god…', no: 'The god said no' }[g.askLook] || 'Ask to see my role') : null,
+    peek ? h('button', { className: 'link', 'data-key': 'peek', on: () => { shown = !shown; if (!shown && g.askLook) return send('look_done'); render(); } }, `${shown ? 'Close' : 'My'} ${g.cardLabel || 'role'}`) : null,
     h('div', { className: 'right' }, h('button', { className: 'link', 'data-key': 'leave', on: askLeave }, 'Leave'), helpButton())), g ? screen() : lobby());
   for (const d of app.querySelectorAll('details')) if (open.includes(d.dataset.key)) d.open = true;
   if (key) document.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
@@ -407,10 +448,10 @@ function update(state) {
   if (moved) {
     late = false; notesOpen = false;
     shown = false; $('flash').hidden = true;
-    if (S.phase === 'roles') seen = false;
+    if (S.phase === 'roles') { seen = false; if (S.game.id === 'mafia' && !S.god && S.host === S.me.id) loud = true; } // the host's phone calls the roles
     $('chat').open = false; // closed, so a neighbour can't spot the mafia by their screen
     if (S.phase === 'clue') $('clue').value = '';
-    try { if (S.g) navigator.vibrate?.(120); } catch {}
+    try { if (S.g && !S.g.calm) navigator.vibrate?.(120); } catch {} // no buzzing while people are asleep
     if (loud && !S.god && S.g?.aloud) speak(S.g.aloud);
   }
   render();
@@ -424,7 +465,7 @@ function tick() {
   const s = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
   c.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   c.classList.toggle('low', s <= 10);
-  if (!s && S.god && !late) { late = true; toast('Time’s up.'); try { navigator.vibrate?.([200, 100, 200]); } catch {} if (loud) speak('Time’s up.'); }
+  if (!s && S.god && S.phase !== 'night' && !late) { late = true; toast('Time’s up.'); try { navigator.vibrate?.([200, 100, 200]); } catch {} if (loud) speak('Time’s up.'); }
   if (s) late = false;
 }
 setInterval(tick, 250);

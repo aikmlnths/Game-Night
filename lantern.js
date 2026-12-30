@@ -135,7 +135,7 @@ const game = {
   tagline: 'Like Mafia, but everyone has a power and the dead still get a vote.',
   help: {
     idea: 'Everyone has a different secret power. One player is the Shadow, who kills at night, and a few evil helpers protect them. Good has to find the Shadow.',
-    steps: ['Everyone taps their card to see their power. Evil players also see who is on their side.',
+    steps: ['Everyone presses and holds to see their power. Evil players also see who is on their side.',
       'Night: use your power on your phone. If you have nothing to choose, tap anyone you suspect. Nobody dies on the first night.',
       'Day: read what your power told you under “My secret notes”. Share it, hide it or lie about it.',
       'Vote: the most votes goes. Roles are not shown, but if the Shadow goes, the game ends.',
@@ -146,7 +146,7 @@ const game = {
       'But the real Guard is Sara, and she speaks up. Now it’s Ravi’s word against hers, and the vote decides.'],
     tips: ['With 8 or more players, one good player may be “muddled”: their power gives wrong results and they don’t know it. If one fact doesn’t fit, that could be why.',
       'With 17 or more players, the Shadow kills two people a night and some powers appear twice.'],
-    now: { roles: 'Tap the card to see your power, then tap “I’m ready”.', night: 'Use your power, or tap anyone you suspect if you have nothing to choose.', day: 'Compare what you’ve learned. Tap “Ready to vote” when you’ve heard enough.', vote: 'Tap the person you want out. If you’re dead, you can spend your one last vote or save it.', result: 'See how the vote went. Night comes next.', over: 'The game is over and every role is shown.' },
+    now: { roles: 'Press and hold the pad to see your power, then tap “I’m ready”.', night: 'Use your power, or tap anyone you suspect if you have nothing to choose.', day: 'Compare what you’ve learned. Tap “Ready to vote” when you’ve heard enough.', vote: 'Tap the person you want out. If you’re dead, you can spend your one last vote or save it.', result: 'See how the vote went. Night comes next.', over: 'The game is over and every role is shown.' },
     roles: [['Good roles', Object.entries(TOWN).map(([k, x]) => [x[0], x[1], k])], ['Evil roles', Object.entries(EVIL).map(([k, x]) => [x[0], x[1], k])]],
   },
   options: (n) => [

@@ -18,8 +18,8 @@ const FONT = 'font/woff2';
 const FILES = { '/fonts/title.woff2': ['title.woff2', FONT], '/fonts/body.woff2': ['body.woff2', FONT], '/icons.js': ['icons.js', 'text/javascript; charset=utf-8'], '/faces.js': ['faces.js', 'text/javascript; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'] };
 const GOD = {
   idea: 'You don’t play. You run the game from your phone, see every secret and tell the story.',
-  steps: ['In the lobby, the host picks you under “God”.', 'Read out the line at the top of your screen, or say it in your own words.', 'The list shows every player’s role and what they’ve picked. A green tick means they’re done.', 'Tap the big button at the bottom to move on, such as “End the night” or “Call the vote”. Nothing moves until you do.', 'When something is revealed, only you see it at first. Tell the story, then tap “Show it on every phone”.', 'Start a timer whenever you like. When it runs out, every phone says so, but the game waits for you.'],
-  tips: ['Keep your screen hidden. It shows everyone’s role.', 'If you have to go, tap Leave. The app takes over and the game carries on.'],
+  steps: ['In the lobby, the host picks you under “God”.', 'Read out the line at the top of your screen, or say it in your own words.', 'The list shows every player’s role and what they’ve picked. A green tick means they’re done.', 'In Mafia, you wake each role in turn at night. When the detective checks someone, their phone shows the answer, and yours shows who was checked and what the detective now knows.', 'Tap the big button at the bottom to move on, such as “End the night” or “Call the vote”. Nothing moves until you do.', 'When something is revealed, only you see it at first. Tell the story, then tap “Show it on every phone”.', 'Start a timer whenever you like. When it runs out, every phone says so, but the game waits for you.'],
+  tips: ['After the start, players have to ask you to see their role again. Tap Allow or No at the top of your screen.', 'Keep your screen hidden. It shows everyone’s role.', 'If you have to go, tap Leave. The app takes over and the game carries on.'],
 };
 // The guides behind the question mark, sent once as a script rather than with every update.
 const HELP = `window.HELP = ${JSON.stringify({ god: GOD, games: GAMES.map((g) => ({ id: g.id, name: g.name, min: g.min, max: g.max, ...g.help })) })};`;
@@ -53,37 +53,45 @@ function godView(r) {
   const word = (x) => (typeof x === 'number' ? r.d.cells[x].w : x === 'ready' ? 'Ready' : x === 'skip' ? 'No vote' : byId(r, x)?.name);
   const list = r.players.filter((p) => p.in).map((p) => {
     const g = r.game.view(r, p), picks = r.picks[p.id] || [];
-    const asked = g.ready || (g.ask && r.phase !== 'round');
+    const at = r.game.turnOf?.(r, p); // whose turn it is at night, and whether they've chosen
+    const asked = at || g.ready || (g.ask && r.phase !== 'round');
     const need = g.ready ? 1 : Math.min(g.ask?.count || 0, g.ask?.targets.length || 0);
-    return { id: p.id, ...r.game.secret(r, p), pick: picks.map(word).filter(Boolean).join(', '), wait: !!asked && picks.length < need && picks[0] !== 'skip', asked: !!asked };
+    return { id: p.id, ...r.game.secret(r, p), pick: picks.map(word).filter(Boolean).join(', '), wait: at ? at === 'wait' : !!asked && picks.length < need && picks[0] !== 'skip', asked: !!asked };
   });
   const g = r.game.view(r, { id: 'god', in: false, d: null });
-  return { title: r.phase === 'roles' ? 'Roles are out' : g.title, look: g.look, sub: '', score: g.score, cells: r.d.cells && r.phase !== 'roles' ? r.d.cells.map((c) => ({ w: c.w, open: c.open, kind: c.kind, marks: [] })) : null,
-    god: { script: g.aloud || '', brief: r.game.brief?.(r) || '', list, next: NEXT[r.phase] || null, hush: r.hush, suggest: r.suggest, clock: r.ends > 0 } };
+  return { title: r.phase === 'roles' ? 'Roles are out' : r.phase === 'night' ? 'Night' : g.title, round: g.round, look: g.look, sub: '', score: g.score, cells: r.d.cells && r.phase !== 'roles' ? r.d.cells.map((c) => ({ w: c.w, open: c.open, kind: c.kind, marks: [] })) : null,
+    god: { script: g.aloud || '', brief: r.game.brief?.(r) || '', list, next: NEXT[r.phase] || null, ...r.game.godExtra?.(r), asks: Object.keys(r.asks).filter((id) => lookState(r, id) === 'wait').map((id) => ({ id, name: byId(r, id)?.name })).filter((x) => x.name), hush: r.hush, suggest: r.suggest, clock: r.ends > 0 } };
 }
+// With a god, a player who wants to see their role again needs the god's yes. It lasts 30 seconds.
+const lookState = (r, id) => { const a = r.asks[id]; return !a || Date.now() > a.until ? 'none' : a.state; };
 function gameView(r, me) {
   if (me.id === r.god) return godView(r);
   const g = r.game.view(r, me);
   if (r.god && r.hush) return { title: 'Phones down', sub: `Listen to ${byId(r, r.god).name}.`, look: 'night', hideTown: true, hush: true };
+  if (r.god && g.card && !r.game.freeLook && !['roles', 'over'].includes(r.phase)) {
+    g.askLook = lookState(r, me.id);
+    if (g.askLook !== 'ok') g.card = null;
+  }
   if (r.god && ['day', 'talk'].includes(r.phase)) g.foot = `${byId(r, r.god).name} will call the vote.`;
   return g;
 }
 // Everything one player is allowed to see. Secrets of others never leave the server.
 function view(r, me) {
+  const g = playing(r) ? gameView(r, me) : null;
   const ch = r.hush && me.id !== r.god ? { read: [], write: null } : channels(r, me), n = size(r), host = r.host === me.id;
   return {
     code: r.code, step: r.step, phase: r.phase, gameNo: r.gameNo, host: r.host, god: r.god, count: n,
-    left: r.ends ? Math.max(0, r.ends - Date.now()) : null,
+    left: r.ends && !g?.noClock ? Math.max(0, r.ends - Date.now()) : null,
     me: { id: me.id, name: me.name, in: me.in, pick: r.picks[me.id] || [] },
     players: r.players.map((p) => ({ id: p.id, name: p.name, look: p.look, online: online(p), in: p.in })),
     game: { id: r.game.id, name: r.game.name, min: r.game.min, max: r.game.max },
     games: playing(r) ? null : GAMES.map(({ id, name, tagline, min, max }) => ({ id, name, tagline, min, max })),
     options: playing(r) ? null : r.game.options(n).map(({ key, label, unit = '' }) => { const v = opt(r, key); return { key, label, value: v, text: typeof v === 'boolean' ? (v ? 'On' : 'Off') : v + unit }; }),
     skip: (host && !r.god && playing(r) && r.phase !== 'over' && r.game.canSkip(r)) || null,
-    g: playing(r) ? gameView(r, me) : null,
+    g,
     chat: r.chat.filter((c) => ch.read.includes(c.to)).slice(-60),
     say: ch.write,
-    quiet: !!(me.in && r.phase === 'night' && !r.hush && r.game.channels && me.d.alive && !ch.write), // shows a closed chat, so mafia phones don't stand out
+    quiet: !!(me.in && r.phase === 'night' && !r.hush && r.game.channels && r.game.nightChat !== false && me.d.alive && !ch.write), // shows a closed chat, so mafia phones don't stand out
   };
 }
 function addPlayer(r, name, want) {
@@ -100,6 +108,7 @@ function toLobby(r) {
   r.players.forEach((p) => { p.in = false; p.d = null; });
   r.d = {};
   r.hush = false;
+  r.asks = {};
   r.chat = [];
   setPhase(r, 'lobby');
 }
@@ -145,6 +154,7 @@ const actions = {
     r.players.forEach((p) => { p.in = p.id !== r.god; });
     r.n = n;
     r.gameNo++;
+    r.asks = {};
     r.chat = [];
     r.game.start(r);
   },
@@ -164,6 +174,15 @@ const actions = {
     if (step !== r.step || !playing(r)) return;
     if (r.hush) { r.hush = false; r.step++; } else if (r.phase !== 'over') r.game.advance(r);
   },
+  look_ask(r, me) {
+    if (!r.god || !me.in || !playing(r) || r.phase === 'over') return;
+    if (lookState(r, me.id) !== 'ok') r.asks[me.id] = { state: 'wait', until: Date.now() + 120 * SEC };
+  },
+  look_answer(r, me, { target, yes }) {
+    if (me.id !== r.god) fail('Only the god can do that.');
+    if (r.asks[target]) r.asks[target] = { state: yes ? 'ok' : 'no', until: Date.now() + (yes ? 30 : 5) * SEC };
+  },
+  look_done(r, me) { if (lookState(r, me.id) === 'ok') delete r.asks[me.id]; },
   clock(r, me, { set, add }) {
     if (me.id !== r.god) fail('Only the god can do that.');
     if (!playing(r)) return;
@@ -211,7 +230,7 @@ function handle(body) {
   const { action, token } = body;
   if (action === 'create') {
     if (rooms.size >= MAX_ROOMS) fail('The server is full. Try again later.');
-    const r = { code: newCode(), players: [], host: null, god: null, hush: false, n: 0, gameNo: 0, suggest: 0, game: GAMES[0], opts: {}, d: {}, step: 0, phase: 'lobby', ends: 0, picks: {}, chat: [], chatN: 0, touched: Date.now() };
+    const r = { code: newCode(), players: [], host: null, god: null, asks: {}, hush: false, n: 0, gameNo: 0, suggest: 0, game: GAMES[0], opts: {}, d: {}, step: 0, phase: 'lobby', ends: 0, picks: {}, chat: [], chatN: 0, touched: Date.now() };
     const me = addPlayer(r, body.name, body.look);
     r.host = me.id;
     rooms.set(r.code, r);

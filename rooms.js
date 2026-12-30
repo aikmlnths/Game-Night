@@ -50,7 +50,7 @@ const game = {
       'Neel tells her the VIP isn’t in Room A, so it must be in Room B. They need the captain to send Asha across.',
       'Round 3: the captain sends Asha to Room B. The VIP is still there, so red wins.'],
     tips: ['Spies show the wrong colour on “Show my colour”. Only the full card is certain.', 'With an odd number of players, one is the Gambler, who bets on the winner in round 3.'],
-    now: { roles: 'Look at your card, walk to your room, then tap “I’m in my room”.', round: 'Talk to people in your room. If you’re the captain, tap who to send away.', swap: 'Check whether you have to move. Tap the button once you’re in the right room.', over: 'The game is over and every card is shown.' },
+    now: { roles: 'Press and hold the pad to see your card, walk to your room, then tap “I’m in my room”.', round: 'Talk to people in your room. If you’re the captain, tap who to send away.', swap: 'Check whether you have to move. Tap the button once you’re in the right room.', over: 'The game is over and every card is shown.' },
     roles: [['Cards', Object.entries(ROLES).map(([k, x]) => [x[1], `${x[0]}. ${x[2]}`, k])]],
   },
   options: (n) => [
@@ -99,6 +99,7 @@ const game = {
       room.forEach((p) => { delete r.picks[p.id]; });
     }
   },
+  freeLook: true, // showing your card to people is the game
   hush: ['over'],
   secret: (r, p) => ({ role: `${ROLES[p.d.role][1]}, ${ROOM[p.d.room]}${isCap(r, p) ? ', captain' : ''}`, art: p.d.role, bad: ROLES[p.d.role][0] === 'Red' }),
   brief: (r) => (r.phase === 'round' ? `Each captain sends ${r.d.k} to the other room.` : ''),
