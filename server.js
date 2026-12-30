@@ -72,7 +72,7 @@ function gameView(r, me) {
 function view(r, me) {
   const ch = r.hush && me.id !== r.god ? { read: [], write: null } : channels(r, me), n = size(r), host = r.host === me.id;
   return {
-    code: r.code, step: r.step, phase: r.phase, host: r.host, god: r.god, count: n,
+    code: r.code, step: r.step, phase: r.phase, gameNo: r.gameNo, host: r.host, god: r.god, count: n,
     left: r.ends ? Math.max(0, r.ends - Date.now()) : null,
     me: { id: me.id, name: me.name, in: me.in, pick: r.picks[me.id] || [] },
     players: r.players.map((p) => ({ id: p.id, name: p.name, look: p.look, online: online(p), in: p.in })),
@@ -143,6 +143,7 @@ const actions = {
     if (n < min || n > max) fail(`${name} needs ${min} to ${max} players.`);
     r.players.forEach((p) => { p.in = p.id !== r.god; });
     r.n = n;
+    r.gameNo++;
     r.chat = [];
     r.game.start(r);
   },
@@ -189,11 +190,13 @@ const actions = {
     r.players = r.players.filter((p) => p.id !== target);
     if (r.god === target) r.god = null;
   },
-  leave(r, me) {
+  leave(r, me, { host }) {
     r.players = r.players.filter((p) => p !== me);
     delete r.picks[me.id];
     for (const id of Object.keys(r.picks)) if (r.picks[id].includes(me.id)) delete r.picks[id];
-    if (r.host === me.id) passHost(r);
+    if (r.host === me.id) { // the host names who takes over; otherwise anyone who is here
+      if (byId(r, host)) r.host = host; else passHost(r);
+    }
     if (r.god === me.id && r.players.length) dropGod(r);
     if (!r.players.length) rooms.delete(r.code);
     else if (me.in && playing(r) && r.phase !== 'over') {
@@ -207,7 +210,7 @@ function handle(body) {
   const { action, token } = body;
   if (action === 'create') {
     if (rooms.size >= MAX_ROOMS) fail('The server is full. Try again later.');
-    const r = { code: newCode(), players: [], host: null, god: null, hush: false, n: 0, suggest: 0, game: GAMES[0], opts: {}, d: {}, step: 0, phase: 'lobby', ends: 0, picks: {}, chat: [], chatN: 0, touched: Date.now() };
+    const r = { code: newCode(), players: [], host: null, god: null, hush: false, n: 0, gameNo: 0, suggest: 0, game: GAMES[0], opts: {}, d: {}, step: 0, phase: 'lobby', ends: 0, picks: {}, chat: [], chatN: 0, touched: Date.now() };
     const me = addPlayer(r, body.name, body.look);
     r.host = me.id;
     rooms.set(r.code, r);

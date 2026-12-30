@@ -104,7 +104,7 @@ function home() {
 function start() {
   setLook('night');
   document.body.style.overflow = '';
-  for (const id of ['chat', 'clueform', 'flash', 'help', 'pick']) $(id).hidden = true;
+  for (const id of ['chat', 'clueform', 'flash', 'help', 'pick', 'leave', 'fate']) $(id).hidden = true;
   const invited = code;
   const name = h('input', { id: 'name', maxLength: 14, placeholder: 'Your name', autocomplete: 'nickname', value: store.get('party-name') || '' });
   const room = h('input', { id: 'room', maxLength: 4, placeholder: 'Room code', autocapitalize: 'characters', autocomplete: 'off', value: invited, hidden: !!invited, 'aria-label': 'Room code' });
@@ -197,6 +197,41 @@ function drawHelp(id) {
     (x.roles || []).map(([name, roles]) => part(name, h('ul', { className: 'roles' }, roles.map(([n, t, art]) => h('li', {}, h('span', { className: /Evil/.test(name) || art === 'mafia' || /^(bomber|red)/.test(art) ? 'bad' : '', html: icon(art) }), h('p', {}, h('b', {}, n), h('br'), t)))))),
     isGod ? null : god(),
     h('button', { className: 'btn', on: closeHelp }, S ? 'Back to the game' : 'Close')));
+}
+
+/* ---------- leaving, and being killed ---------- */
+function askLeave() {
+  const others = S.players.filter((p) => p.id !== S.me.id), host = S.host === S.me.id && others.length;
+  let next = (others.find((p) => p.online) || others[0])?.id;
+  const close = () => { $('leave').hidden = true; document.querySelector('[data-key=leave]')?.focus({ preventScroll: true }); };
+  const midGame = S.g && S.phase !== 'over' && (S.me.id === S.god ? 'You’re the god. The app will run the rest of the game.' : S.me.in ? 'You’ll be out of this game, and you can’t come back into it.' : '');
+  const faces = others.map((p) => h('button', { 'aria-pressed': String(p.id === next), className: p.id === next ? 'me' : '', on: (e) => {
+    next = p.id;
+    for (const b of faces) { const on = b === e.currentTarget; b.className = on ? 'me' : ''; b.setAttribute('aria-pressed', String(on)); }
+  } }, h('span', { className: 'face', html: avatar(p.look) }), h('b', {}, p.name), p.online ? null : h('small', {}, 'Offline')));
+  $('leave').replaceChildren(h('div', { className: 'box' }, h('h1', { id: 'leavetitle' }, 'Are you sure you want to leave the room?'),
+    midGame ? h('p', {}, midGame) : null,
+    host ? [h('p', {}, h('b', {}, 'You’re the host. Choose who takes over:')), h('div', { className: 'faces' }, faces)] : null,
+    h('div', { className: 'row' }, h('button', { className: 'btn go', id: 'stay', on: close }, 'Stay'),
+      h('button', { className: 'btn Red', id: 'goleave', on: async () => { if (await send('leave', host ? { host: next } : {})) $('leave').hidden = true; } }, 'Leave'))));
+  $('leave').hidden = false;
+  $('stay').focus({ preventScroll: true });
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('leave').hidden) $('stay').click(); });
+// Shown once per game, even if the phone was locked or the page reloaded when it happened.
+function checkFate() {
+  const f = S.g?.fate, key = 'party-fate-' + S.code;
+  if (!f) { if (!S.g?.hush) $('fate').hidden = true; return; }
+  if (store.get(key) === String(S.gameNo)) return;
+  store.set(key, String(S.gameNo));
+  const me = S.players.find((p) => p.id === S.me.id);
+  $('fate').replaceChildren(h('span', { className: 'skull', html: icon('coroner') }), h('span', { className: 'face', html: avatar(me.look, 'out') }),
+    h('h1', { id: 'fatetitle' }, f.how === 'killed' ? 'You are killed' : 'You are voted out'), f.text ? h('p', {}, f.text) : null,
+    h('button', { className: 'btn', id: 'fateok', on: () => { $('fate').hidden = true; } }, 'Continue'));
+  $('leave').hidden = true; if (!$('help').hidden) closeHelp();
+  $('fate').hidden = false;
+  $('fateok').focus({ preventScroll: true });
+  try { navigator.vibrate?.([300, 120, 300, 120, 500]); } catch {}
 }
 
 /* ---------- choose a character ---------- */
@@ -342,7 +377,7 @@ function render() {
   app.replaceChildren(h('header', {},
     S.left != null ? h('span', { className: 'clock', id: 'clock' }) : h('span', { className: 'soft' }, g ? S.game.name : 'Lobby'),
     peek ? h('button', { className: 'link', 'data-key': 'peek', on: () => { shown = !shown; render(); } }, `${shown ? 'Hide' : 'Show'} my ${g.cardLabel || 'role'}`) : null,
-    h('div', { className: 'right' }, h('button', { className: 'link', 'data-key': 'leave', on: () => { if (confirm('Leave this room?')) send('leave'); } }, 'Leave'), helpButton())), g ? screen() : lobby());
+    h('div', { className: 'right' }, h('button', { className: 'link', 'data-key': 'leave', on: askLeave }, 'Leave'), helpButton())), g ? screen() : lobby());
   for (const d of app.querySelectorAll('details')) if (open.includes(d.dataset.key)) d.open = true;
   if (key) document.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
   $('clueform').hidden = !g?.giving;
@@ -377,6 +412,7 @@ function update(state) {
     if (loud && !S.god && S.g?.aloud) speak(S.g.aloud);
   }
   render();
+  checkFate();
   if (!$('pick').hidden) { if (S.phase === 'lobby') drawPick(); else closePick(); }
   if (moved) scrollTo(0, 0);
   if (moved && !$('help').hidden) drawHelp($('help').dataset.game); // keep “Right now” true

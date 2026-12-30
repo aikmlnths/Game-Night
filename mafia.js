@@ -42,7 +42,7 @@ function endNight(r) {
     if (s) p.d.notes.push(`Night ${r.d.day}: ${s.name} is ${s.d.role === 'mafia' ? '' : 'not '}mafia.`);
   }
   const dead = targets.filter((id) => !saved.includes(id)).map((id) => byId(r, id));
-  dead.forEach((p) => { p.d.alive = false; });
+  dead.forEach((p) => { p.d.alive = false; p.d.fate = 'killed'; });
   r.d.news = dead.length ? dead.map((p) => `${p.name} was killed in the night.${was(r, p)}`).join(' ')
     : targets.length ? 'The mafia struck, but the doctor saved their target.' : 'A quiet night. Nobody died.';
   if (!won(r)) setPhase(r, 'day', opt(r, 'minutes') * 60 * SEC);
@@ -50,7 +50,7 @@ function endNight(r) {
 function endVote(r) {
   const { count, leaders } = tally(Object.values(r.picks).map((x) => [x[0]]));
   const out = leaders.length === 1 && leaders[0] !== 'skip' ? byId(r, leaders[0]) : null;
-  if (out) out.d.alive = false;
+  if (out) { out.d.alive = false; out.d.fate = 'voted'; }
   r.d.news = out ? `${out.name} was voted out with ${count[out.id]} vote${count[out.id] === 1 ? '' : 's'}.${was(r, out)}`
     : leaders.length > 1 ? 'The vote was tied, so nobody goes.' : 'The town voted nobody out.';
   if (!won(r)) setPhase(r, 'result', 9 * SEC);
@@ -136,6 +136,7 @@ const game = {
     return {
       title: t[0], sub: t[1], look: { day: 'day', vote: 'vote', result: 'vote', over: d.winner === 'town' ? 'day' : 'vote' }[phase] || 'night',
       card: me.d && { art: me.d.role, name: ROLES[me.d.role][0], help: ROLES[me.d.role][1], bad, extra: mates.length ? `With you: ${names(mates)}` : '' },
+      fate: me.d?.fate && { how: me.d.fate, text: over ? '' : 'Stay quiet, and don’t say what you were. You can still watch.' },
       notes: me.d?.notes || [], tiles, ask: me.d && askFor(r, me),
       ready: alive && { roles: 'I’m ready', day: 'Ready to vote' }[phase],
       foot: { night: `${done} of ${need} have chosen.`, vote: `${done} of ${need} have voted.`, day: `Voting starts when more than half are ready. ${done} of ${need} so far.` }[phase] || '',

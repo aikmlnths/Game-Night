@@ -107,7 +107,7 @@ function endNight(r) {
       if (victim.d.role === 'avenger' && works(victim)) targets(victim).forEach((p) => dead.add(p));
     }
   }
-  dead.forEach((p) => { p.d.alive = false; });
+  dead.forEach((p) => { p.d.alive = false; p.d.fate = 'killed'; });
   d.lastOut = null;
   d.news = dead.size ? `${names(shuffle(dead))} died in the night.` : d.day === 1 ? 'Everyone is still here. From tomorrow night, the Shadow kills.' : 'Nobody died last night.';
   if (!won(r)) setPhase(r, 'day', opt(r, 'minutes') * 60 * SEC);
@@ -122,7 +122,7 @@ function endVote(r) {
   }
   const { count, leaders } = tally(votes);
   const out = leaders.length === 1 && leaders[0] !== 'skip' ? byId(r, leaders[0]) : null;
-  if (out) { out.d.alive = false; r.d.lastOut = { name: out.name, role: out.d.role }; }
+  if (out) { out.d.alive = false; out.d.fate = 'voted'; r.d.lastOut = { name: out.name, role: out.d.role }; }
   const list = Object.keys(count).filter((id) => id !== 'skip').sort((a, b) => count[b] - count[a]).map((id) => `${byId(r, id)?.name} ${count[id]}`);
   r.d.news = (out ? `${out.name} was voted out. The game goes on, so they weren’t the Shadow.` : leaders.length > 1 ? 'The vote was tied, so nobody goes.' : 'Nobody was voted out.')
     + (list.length ? ` Votes: ${list.join(', ')}.` : '');
@@ -211,6 +211,7 @@ const game = {
     return {
       title: t[0], sub: t[1], look: { day: 'day', vote: 'vote', result: 'vote', over: d.winner === 'good' ? 'day' : 'vote' }[phase] || 'night',
       card: me.d && { art: me.d.role, name: ROLES[me.d.role][0], help: me.d.role === 'shadow' && d.big ? ROLES.shadow[1].replace('one person', 'two people') : ROLES[me.d.role][1], bad, extra: `${bad ? 'You are evil.' : 'You are good.'} ${extra}` },
+      fate: me.d?.fate && { how: me.d.fate, text: over ? '' : 'You’re not finished. Keep talking, and save your one last vote for when it matters.' },
       notes: me.d?.notes || [], tiles, ask: me.d && askFor(r, me),
       ready: alive && { roles: 'I’m ready', day: 'Ready to vote' }[phase],
       foot: { night: `${done} of ${need} have chosen.`, vote: `${done} of ${need} are done.`, day: `Voting starts when more than half are ready. ${done} of ${need} so far.` }[phase] || '',
