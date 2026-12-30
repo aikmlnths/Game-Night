@@ -130,7 +130,7 @@ const actions = {
     lobbyOnly(r);
     if (!FACES[look]) fail('No such character.');
     const by = r.players.find((p) => p.look === look && p !== me);
-    if (by) fail(`${by.name} already has ${FACES[look].name}.`);
+    if (by) fail(`${by.name} already has that one.`);
     me.look = look;
   },
   host(r, me, { target }) { // hand the room to someone else

@@ -253,12 +253,12 @@ function drawPick() {
   $('pick').dataset.sig = sig;
   const top = $('pick').scrollTop, key = document.activeElement?.dataset?.face;
   const choose = async (i) => { if (await send('look', { look: i })) store.set('party-look', i); };
-  const groups = [...new Set(FACES.map((f) => f.group))];
+  const groups = [...new Set(['Mass heroes', 'Superheroes', 'Animals', ...FACES.map((f) => f.group)])];
   $('pick').replaceChildren(h('div', { className: 'pickin' },
-    h('div', { className: 'picktop' }, h('span', { className: 'face', html: avatar(mine) }), h('div', {}, h('h1', { id: 'picktitle' }, FACES[mine].name), h('p', {}, 'Tap anyone to become them')),
+    h('div', { className: 'picktop' }, h('span', { className: 'face', html: avatar(mine) }), h('div', {}, h('h1', { id: 'picktitle' }, S.me.name), h('p', {}, 'Tap a face to choose it')),
       h('button', { className: 'btn go', id: 'pickclose', on: closePick }, 'Done')),
-    groups.map((g) => h('section', {}, h('h2', {}, g), h('div', { className: 'faces' }, FACES.map((f, i) => f.group === g && h('button', { className: i === mine ? 'me' : '', disabled: i in taken, 'data-face': String(i), 'aria-pressed': String(i === mine), on: () => choose(i) },
-      h('span', { className: 'face', html: f.draw('') }), h('b', {}, f.name), i in taken ? h('small', {}, taken[i]) : null, i === mine ? h('span', { className: 'badge tick' }, '✓') : null)))))));
+    groups.map((g) => h('section', {}, h('h2', {}, g), h('div', { className: 'faces' }, FACES.map((f, i) => f.group === g && h('button', { className: i === mine ? 'me' : '', disabled: i in taken, 'data-face': String(i), 'aria-label': `${g}, face ${FACES.slice(0, i + 1).filter((x) => x.group === g).length}`, 'aria-pressed': String(i === mine), on: () => choose(i) },
+      h('span', { className: 'face', html: f.draw('') }), i in taken ? h('small', {}, taken[i]) : null, i === mine ? h('span', { className: 'badge tick' }, '✓') : null)))))));
   $('pick').scrollTop = top;
   if (key) $('pick').querySelector(`[data-face="${key}"]`)?.focus({ preventScroll: true });
 }
