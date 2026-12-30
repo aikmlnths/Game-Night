@@ -5,6 +5,7 @@ const imp = (p) => p.d.imposter;
 const askFor = (r, me) => (r.phase === 'vote' ? { count: 1, targets: inGame(r).filter((p) => p !== me).map((p) => p.id) } : null);
 function finish(r, winner, news) {
   Object.assign(r.d, { winner, news });
+  if (r.d.log[0]) r.d.log[0].lines.push(news);
   setPhase(r, 'over');
 }
 const game = {
@@ -22,7 +23,7 @@ const game = {
       'Ravi is the imposter. He only knows the category is Places, so he says “crowded”.',
       'Most people vote for Ravi. He’s caught, looks at the list and guesses Zoo. The group wins.'],
     tips: ['Don’t say the word itself. A clue like “sand” is nearly too easy, so try something only people who know the word would link to it.', 'With 10 or more players there are usually two or more imposters, and they don’t know each other.'],
-    now: { roles: 'Press and hold the pad to see your word, then tap “I’m ready”.', talk: 'Say one clue each, in the order shown. Then discuss who sounded unsure.', vote: 'Tap the person you think is the imposter.', guess: 'The caught imposter picks one word from the list. Everyone else, don’t react.', over: 'The game is over. Look for the imposters in the list.' },
+    now: { roles: 'Press and hold the pad to see your word, then tap “I’m ready”.', talk: 'Say one clue each, in the order shown. Then discuss who sounded unsure. To see your word again, tap “My word”. If there’s a god, they have to allow it.', vote: 'Tap the person you think is the imposter.', guess: 'The caught imposter picks one word from the list. Everyone else, don’t react.', over: 'The game is over. Look for the imposters in the list.' },
   },
   options: (n) => [
     { key: 'imposters', label: 'Imposters', values: [1, 2, 3, 4].slice(0, n >= 18 ? 4 : n >= 10 ? 3 : n >= 7 ? 2 : 1), def: n >= 18 ? 3 : n >= 10 ? 2 : 1 },
@@ -37,7 +38,7 @@ const game = {
     if (used.length > pool.length / 2) used.shift();
     ps.forEach((p, i) => { p.d = { imposter: i < count }; });
     const options = shuffle([word, ...shuffle(CATEGORIES[cat].filter((w) => w !== word)).slice(0, 7)]);
-    r.d = { cat, word, options, order: shuffle(ps).map((p) => p.id), caught: null, winner: null, news: '' };
+    r.d = { cat, word, options, order: shuffle(ps).map((p) => p.id), caught: null, winner: null, news: '', log: [] };
     setPhase(r, 'roles', 45 * SEC);
   },
   advance(r) {
@@ -46,7 +47,9 @@ const game = {
     if (r.phase === 'talk') return setPhase(r, 'vote', 60 * SEC);
     if (r.phase === 'guess') return finish(r, 'crew', `${byId(r, d.caught)?.name} ran out of time to guess.`);
     if (r.phase !== 'vote') return;
-    const { leaders } = tally(Object.values(r.picks).map((x) => [x[0]]));
+    const { leaders, count } = tally(Object.values(r.picks).map((x) => [x[0]]));
+    const by = (id) => names(inGame(r).filter((p) => r.picks[p.id]?.[0] === id));
+    d.log = [{ title: 'The vote', lines: Object.keys(count).sort((a, b) => count[b] - count[a]).map((id) => `${byId(r, id)?.name} got ${count[id]} vote${count[id] === 1 ? '' : 's'}, from ${by(id)}.`) }];
     const out = leaders.length === 1 ? byId(r, leaders[0]) : null;
     if (!out) finish(r, 'imposter', 'The vote was tied, so the imposter got away.');
     else if (!imp(out)) finish(r, 'imposter', `You voted out ${out.name}, who knew the word.`);
@@ -64,6 +67,7 @@ const game = {
   },
   hush: ['guess', 'over'],
   secret: (r, p) => ({ role: imp(p) ? 'Imposter' : 'Knows the word', art: imp(p) ? 'imposter' : 'word', bad: imp(p) }),
+  godExtra: (r) => ({ log: r.d.log }),
   brief: (r) => `The word is ${r.d.word}. Category: ${r.d.cat}.`,
   check(r) {
     if (r.god) return;

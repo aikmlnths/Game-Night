@@ -48,6 +48,18 @@ function askFor(r, me) {
   if (role === 'guard' || role === 'jailer') return { count: 1, targets: others.filter((id) => id !== me.d.last) };
   return { count: Math.min(others.length, role === 'seer' || (role === 'shadow' && r.d.big) ? 2 : 1), targets: others };
 }
+// Once someone has used their power, their choice is fixed and their phone goes dark.
+const finished = (r, p) => r.phase === 'night' && p.d.alive && picked(r, p, Math.min(askFor(r, p).count, askFor(r, p).targets.length));
+/* The god's record of the game, round by round. */
+const bare = (role) => ROLES[role][0].replace(/^The /, '');
+const powers = (r) => living(r).filter((p) => hasTargets(r, p) && finished(r, p)).sort((a, b) => (b.d.role === 'shadow') - (a.d.role === 'shadow'))
+  .map((p) => [p, r.picks[p.id].map((id) => byId(r, id)).filter(Boolean)]);
+const nightLines = (r) => powers(r).map(([p, t]) => `${bare(p.d.role)} (${p.name}) picked ${names(t)}.`);
+const MARK = { shadow: 'Shadow’s target', guard: 'Protected', jailer: 'Locked in', seer: 'Checked by the Seer' };
+function tags(r, p) {
+  const now = r.phase === 'night' ? powers(r).filter(([q, t]) => MARK[q.d.role] && t.includes(p)).map(([q]) => MARK[q.d.role]) : [];
+  return [...new Set([...(p.d.checked || []), ...now])];
+}
 const voters = (r) => inGame(r).filter((p) => p.d.alive || p.d.lastVote);
 
 function won(r) {
@@ -60,6 +72,9 @@ function won(r) {
 }
 function endNight(r) {
   const { d } = r, up = living(r), all = inGame(r);
+  const entry = { round: d.day, lines: nightLines(r) }, had = new Map(up.map((p) => [p, p.d.notes.length]));
+  for (const [p, t] of powers(r)) if (p.d.role === 'seer') t.forEach((x) => { (x.d.checked ||= []).push(`Checked in round ${d.day}`); });
+  d.log.push(entry);
   const holders = (role) => up.filter((p) => p.d.role === role);
   const targets = (p) => (p && hasTargets(r, p) ? (r.picks[p.id] || []).map((id) => byId(r, id)).filter(Boolean) : []);
   const jailed = new Set(holders('jailer').filter((p) => !p.d.muddled).flatMap(targets));
@@ -68,7 +83,7 @@ function endNight(r) {
   const wrong = (p) => !!p.d.muddled || broke.has(p);
   const works = (p) => !jailed.has(p) && !wrong(p);
   const looksEvil = (p) => (evil(p) && p.d.role !== 'double') !== forged.has(p);
-  const tell = (p, text) => p.d.notes.push(`Night ${d.day}: ${text}`);
+  const tell = (p, text) => p.d.notes.push(`Round ${d.day}: ${text}`);
 
   for (const p of up) {
     const { role } = p.d, t = targets(p), bad = wrong(p);
@@ -98,6 +113,8 @@ function endNight(r) {
     }
   }
 
+  for (const p of up) for (const x of p.d.notes.slice(had.get(p))) entry.lines.push(`${bare(p.d.role)} (${p.name}) was told: ${x.replace(/^Round \d+: /, '')}`);
+
   const dead = new Set(), safe = holders('guard').filter(works).flatMap(targets);
   for (const victim of use('shadow')) {
     if (safe.includes(victim)) continue;
@@ -110,6 +127,7 @@ function endNight(r) {
   dead.forEach((p) => { p.d.alive = false; p.d.fate = 'killed'; });
   d.lastOut = null;
   d.news = dead.size ? `${names(shuffle(dead))} died in the night.` : d.day === 1 ? 'Everyone is still here. From tomorrow night, the Shadow kills.' : 'Nobody died last night.';
+  entry.lines.push(d.news);
   if (!won(r)) setPhase(r, 'day', opt(r, 'minutes') * 60 * SEC);
 }
 function endVote(r) {
@@ -127,6 +145,7 @@ function endVote(r) {
   r.d.news = (out ? `${out.name} was voted out. The game goes on, so they weren’t the Shadow.` : leaders.length > 1 ? 'The vote was tied, so nobody goes.' : 'Nobody was voted out.')
     + (list.length ? ` Votes: ${list.join(', ')}.` : '');
   if (out?.d.role === 'shadow') r.d.news = `${out.name} was voted out, and they were the Shadow.`;
+  r.d.log.at(-1)?.lines.push(r.d.news);
   if (!won(r)) setPhase(r, 'result', 10 * SEC);
 }
 
@@ -136,17 +155,17 @@ const game = {
   help: {
     idea: 'Everyone has a different secret power. One player is the Shadow, who kills at night, and a few evil helpers protect them. Good has to find the Shadow.',
     steps: ['Everyone presses and holds to see their power. Evil players also see who is on their side.',
-      'Night: use your power on your phone. If you have nothing to choose, tap anyone you suspect. Nobody dies on the first night.',
-      'Day: read what your power told you under “My secret notes”. Share it, hide it or lie about it.',
+      'Night: use your power on your phone. If you have nothing to choose, tap anyone you suspect. As soon as you’ve chosen, your screen goes dark and you can’t change it. Nobody dies on the first night.',
+      'Day: read what your power told you under “My secret notes”. Open them, then press and hold to read. Share it, hide it or lie about it.',
       'Vote: the most votes goes. Roles are not shown, but if the Shadow goes, the game ends.',
       'If you die, you keep talking. You also have one last vote for the whole game, so save it for when it matters.'],
     win: ['Good wins as soon as the Shadow is dead.', 'Evil wins if the Shadow is alive when only two are left. With 17 or more players, evil also wins once they are half of those left.'],
     example: ['Night 1: the Seer looks at Ravi and Asha and learns that at least one is evil. The Gossip hears that Ravi or Neel is evil.',
       'Day 1: they compare notes. Ravi is in both, so he looks bad. Ravi says he’s the Guard.',
       'But the real Guard is Sara, and she speaks up. Now it’s Ravi’s word against hers, and the vote decides.'],
-    tips: ['With 8 or more players, one good player may be “muddled”: their power gives wrong results and they don’t know it. If one fact doesn’t fit, that could be why.',
+    tips: ['Evil players can chat with each other at night, but only until they choose. Talk first, then tap.', 'With 8 or more players, one good player may be “muddled”: their power gives wrong results and they don’t know it. If one fact doesn’t fit, that could be why.',
       'With 17 or more players, the Shadow kills two people a night and some powers appear twice.'],
-    now: { roles: 'Press and hold the pad to see your power, then tap “I’m ready”.', night: 'Use your power, or tap anyone you suspect if you have nothing to choose.', day: 'Compare what you’ve learned. Tap “Ready to vote” when you’ve heard enough.', vote: 'Tap the person you want out. If you’re dead, you can spend your one last vote or save it.', result: 'See how the vote went. Night comes next.', over: 'The game is over and every role is shown.' },
+    now: { roles: 'Press and hold the pad to see your power, then tap “I’m ready”.', night: 'Use your power, or tap anyone you suspect if you have nothing to choose.', day: 'Compare what you’ve learned. To check your power again, tap “My role”. If there’s a god, they have to allow it. Tap “Ready to vote” when you’ve heard enough.', vote: 'Tap the person you want out. If you’re dead, you can spend your one last vote or save it.', result: 'See how the vote went. Night comes next.', over: 'The game is over and every role is shown.' },
     roles: [['Good roles', Object.entries(TOWN).map(([k, x]) => [x[0], x[1], k])], ['Evil roles', Object.entries(EVIL).map(([k, x]) => [x[0], x[1], k])]],
   },
   options: (n) => [
@@ -160,7 +179,7 @@ const game = {
     ps.forEach((p, i) => { p.d = { role: dealt[i], alive: true, notes: [], lastVote: true }; });
     if (opt(r, 'muddled')) rand(ps.filter((p) => !evil(p))).d.muddled = true;
     const spare = shuffle(Object.keys(TOWN).filter((x) => !used.includes(x))).slice(0, 3);
-    r.d = { day: 0, news: '', winner: null, lastOut: null, spare, big: n >= BIG };
+    r.d = { day: 0, news: '', winner: null, lastOut: null, log: [], spare, big: n >= BIG };
     setPhase(r, 'roles', 90 * SEC);
   },
   advance(r) {
@@ -171,6 +190,7 @@ const game = {
   },
   act(r, me, { target }) {
     if (r.phase === 'roles' || r.phase === 'day') { if (me.d.alive && target === 'ready') r.picks[me.id] = ['ready']; }
+    else if (finished(r, me)) return; // a late tap, after the choice is in
     else choose(r, me, askFor(r, me), target);
     game.check(r);
   },
@@ -178,8 +198,10 @@ const game = {
     const who = r.phase === 'vote' ? voters(r) : living(r);
     return [who.filter((p) => picked(r, p, r.phase === 'night' ? Math.min(askFor(r, p).count, askFor(r, p).targets.length) : 1)).length, who.length];
   },
+  turnOf: (r, p) => (r.phase === 'night' && p.d.alive ? (finished(r, p) ? 'done' : 'wait') : null),
   hush: ['day', 'result', 'over'],
-  secret: (r, p) => ({ role: ROLES[p.d.role][0] + (p.d.muddled ? ' (muddled)' : ''), art: p.d.role, bad: evil(p), dead: !p.d.alive, note: p.d.notes.at(-1) }),
+  secret: (r, p) => ({ role: ROLES[p.d.role][0] + (p.d.muddled ? ' (muddled)' : ''), art: p.d.role, bad: evil(p), dead: !p.d.alive, tags: tags(r, p) }),
+  godExtra: (r) => ({ log: r.phase === 'night' ? [...r.d.log, { round: r.d.day, lines: nightLines(r) }] : r.d.log }),
   check(r) {
     if (r.god) return;
     const [done, need] = game.count(r);
@@ -192,7 +214,7 @@ const game = {
     return { read, write: r.phase === 'night' ? (bad && me.d.alive ? 'team' : null) : r.phase === 'roles' ? null : 'town' };
   },
   view(r, me) {
-    const { phase, d } = r, over = phase === 'over', alive = !!me.d?.alive, bad = me.d && evil(me);
+    const { phase, d } = r, over = phase === 'over', alive = !!me.d?.alive, bad = me.d && evil(me), done1 = !!me.d && finished(r, me);
     const tiles = {};
     for (const p of inGame(r)) {
       const show = over || (phase === 'night' && bad && p !== me && evil(p));
@@ -203,16 +225,16 @@ const game = {
     const prompt = !alive ? 'You’re dead. Rest, and plan your last vote.' : hasTargets(r, me) ? (me.d.role === 'shadow' && d.big ? 'Pick two people who die tonight.' : ROLES[me.d.role][2])
       : 'You have nothing to choose tonight, so tap anyone. It keeps every phone equally busy.';
     const t = {
-      roles: ['Your secret power', ''], night: [`Night ${d.day}`, me.d ? prompt : ''], day: [`Day ${d.day}`, d.news],
+      roles: ['Your secret power', ''], night: done1 ? ['You’re done', 'Put your phone face down until morning.'] : ['Night', me.d ? prompt : ''], day: ['Day', d.news],
       vote: ['Who goes?', alive ? 'Most votes goes. You can change yours until everyone is done.' : me.d?.lastVote ? 'You have one vote left for the whole game. Spend it now or save it.' : 'You’ve used your last vote.'],
       result: ['The vote is in', d.news], over: [d.winner === 'good' ? 'Good wins' : 'Evil wins', d.news],
     }[phase];
     const extra = [mates.length && `With you: ${mates.join(', ')}.`, me.d?.role === 'shadow' && d.spare.length && `Not in this game, so safe to pretend: ${d.spare.map((x) => TOWN[x][0]).join(', ')}.`].filter(Boolean).join(' ');
     return {
-      title: t[0], sub: t[1], look: { day: 'day', vote: 'vote', result: 'vote', over: d.winner === 'good' ? 'day' : 'vote' }[phase] || 'night',
+      title: t[0], sub: t[1], round: over || !d.day ? '' : `Round ${d.day}`, sleep: done1, look: { day: 'day', vote: 'vote', result: 'vote', over: d.winner === 'good' ? 'day' : 'vote' }[phase] || 'night',
       card: me.d && { art: me.d.role, name: ROLES[me.d.role][0], help: me.d.role === 'shadow' && d.big ? ROLES.shadow[1].replace('one person', 'two people') : ROLES[me.d.role][1], bad, extra: `${bad ? 'You are evil.' : 'You are good.'} ${extra}` },
       fate: me.d?.fate && { how: me.d.fate, text: over ? 'The game is over. Tap Continue to see who was who.' : 'You’re not finished. Keep talking, and save your one last vote for when it matters.' },
-      notes: me.d?.notes || [], noNotes: !over && phase !== 'roles' && phase !== 'night' && me.d && 'Nothing here yet.', tiles, ask: me.d && askFor(r, me),
+      notes: me.d?.notes || [], noNotes: !over && phase !== 'roles' && phase !== 'night' && me.d && 'Nothing here yet.', tiles, ask: me.d && !done1 ? askFor(r, me) : null,
       ready: alive && { roles: 'I’m ready', day: 'Ready to vote' }[phase],
       foot: { night: `${done} of ${need} have chosen.`, vote: `${done} of ${need} are done.`, day: `Voting starts when more than half are ready. ${done} of ${need} so far.` }[phase] || '',
       aloud: { roles: 'Look at your power. Keep it secret.', night: 'Night falls. Everyone, look at your phone and choose.', day: `Good morning. ${d.news}`, vote: 'Time to vote.', result: d.news.split(' Votes:')[0], over: `${d.news} ${d.winner === 'good' ? 'Good wins!' : 'Evil wins!'}` }[phase],

@@ -22,14 +22,18 @@ function askFor(r, me) {
 }
 function finish(r, winner) {
   r.d.winner = winner;
+  r.d.log.at(-1)?.lines.push(winner ? `The Bomber and the VIP ended in ${winner === 'Red' ? 'the same room' : 'different rooms'}. ${winner} wins.` : r.d.off);
   setPhase(r, 'over');
 }
 function doSwap(r) {
+  const log = r.d.log.at(-1);
   const moving = [0, 1].map((k) => {
     const cap = byId(r, r.d.caps[k]);
     const chosen = (r.picks[cap?.id] || []).map((id) => byId(r, id)).filter((p) => p?.d.room === k);
     const rest = shuffle(inRoom(r, k).filter((p) => p !== cap && !chosen.includes(p)));
-    return [...chosen, ...rest].slice(0, r.d.k);
+    const go = [...chosen, ...rest].slice(0, r.d.k);
+    log.lines.push(`${cap?.name}, captain of ${ROOM[k]}, sent ${names(go)} to ${ROOM[1 - k]}.${chosen.length < r.d.k ? ' They ran out of time, so the app chose at random.' : ''}`);
+    return go;
   });
   moving.forEach((ps, k) => ps.forEach((p) => { p.d.room = 1 - k; }));
   r.d.moving = moving.map((ps) => ps.map((p) => p.id));
@@ -64,7 +68,7 @@ const game = {
     if (ps.length % 2) roles.push('gambler');
     const dealt = shuffle(roles);
     ps.forEach((p, i) => { p.d = { role: dealt[i], room: i % 2, start: i % 2 }; });
-    r.d = { round: 0, k: 0, caps: [0, 1].map((k) => rand(inRoom(r, k)).id), moving: [[], []], winner: null, bet: null };
+    r.d = { round: 0, k: 0, caps: [0, 1].map((k) => rand(inRoom(r, k)).id), moving: [[], []], winner: null, bet: null, log: [] };
     setPhase(r, 'roles', 90 * SEC);
   },
   advance(r) {
@@ -75,6 +79,7 @@ const game = {
       return finish(r, at('bomber') === at('vip') ? 'Red' : 'Blue');
     }
     d.round++;
+    d.log.push({ round: d.round, lines: [] });
     d.k = swaps(inGame(r).length, d.round);
     setPhase(r, 'round', opt(r, 'pace').split('-')[d.round - 1] * 60 * SEC);
   },
@@ -96,12 +101,14 @@ const game = {
     const { count, leaders } = tally(votes);
     if (leaders.length === 1 && leaders[0] !== r.d.caps[k] && count[leaders[0]] > room.length / 2) {
       r.d.caps[k] = leaders[0];
+      r.d.log.at(-1)?.lines.push(`${byId(r, leaders[0])?.name} was voted captain of ${ROOM[k]}.`);
       room.forEach((p) => { delete r.picks[p.id]; });
     }
   },
   freeLook: true, // showing your card to people is the game
   hush: ['over'],
   secret: (r, p) => ({ role: `${ROLES[p.d.role][1]}, ${ROOM[p.d.room]}${isCap(r, p) ? ', captain' : ''}`, art: p.d.role, bad: ROLES[p.d.role][0] === 'Red' }),
+  godExtra: (r) => ({ log: r.d.log }),
   brief: (r) => (r.phase === 'round' ? `Each captain sends ${r.d.k} to the other room.` : ''),
   check(r) {
     if (r.god) return;
@@ -128,13 +135,13 @@ const game = {
     const t = {
       roles: [me.d ? `Go to ${ROOM[my]}` : 'Bomb Swap', 'Look at your card, then walk to your room.'],
       round: [`Round ${d.round} of 3`, !me.d ? '' : cap ? `You’re the captain of ${ROOM[my]}. Pick ${d.k} to send to the other room.` : `You’re in ${ROOM[my]}. ${captain?.name} is captain and will send ${d.k} away. To vote in a new captain, tap them.`],
-      swap: [iMove ? `Walk to ${ROOM[my]}` : 'Stay where you are', `${people(0)} to Room B. ${people(1)} to Room A.`],
+      swap: [!me.d ? 'Swap rooms' : iMove ? `Walk to ${ROOM[my]}` : 'Stay where you are', `${people(0)} to Room B. ${people(1)} to Room A.`],
       over: [d.winner ? `${d.winner} wins` : 'Game called off', d.off || (d.winner === 'Red' ? 'The Bomber and the VIP ended in the same room.' : 'The VIP got away from the Bomber.')],
     }[phase];
     if (over && d.winner && inGame(r).some((p) => p.d.role === 'gambler')) t[1] += d.bet ? ` The Gambler bet on ${d.bet} and ${d.bet === d.winner ? 'wins too' : 'loses'}.` : ' The Gambler never placed a bet.';
     const colour = role && (role === 'redspy' ? 'Blue' : role === 'bluespy' ? 'Red' : ROLES[role][0]);
     return {
-      title: t[0], sub: t[1], look: phase === 'swap' ? 'day' : over ? (d.winner === 'Red' ? 'vote' : 'night') : 'night',
+      title: t[0], sub: t[1], round: phase === 'swap' ? `Round ${d.round} of 3` : '', look: phase === 'swap' ? 'day' : over ? (d.winner === 'Red' ? 'vote' : 'night') : 'night',
       card: me.d && { art: role, team: ROLES[role][0], name: ROLES[role][1], help: ROLES[role][2], bad: ROLES[role][0] === 'Red', extra: `Your team: ${ROLES[role][0]}` },
       flash: me.d && !over && { colour, card: ROLES[role][1], team: ROLES[role][0] },
       notes: [], tiles, ask: me.d && askFor(r, me),

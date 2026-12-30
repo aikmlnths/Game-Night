@@ -116,6 +116,7 @@ select{width:100%;min-height:54px;padding:10px 14px;border:2px solid var(--line)
 .log ul{padding-left:20px;margin-top:4px}.log li{line-height:1.4}.log details{margin-top:6px}.ask{border-color:#ffc83d;display:grid;gap:12px;padding-bottom:20px}.ask b{font-size:18px}
 .state{flex:none;width:30px;height:30px;border-radius:15px;background:var(--line);text-align:center;font-weight:900;line-height:28px}.state.ok{background:#1fae63;color:#fff}
 /* clue grid */
+.covered .cell:not(.open){background:#fffaf2;color:#3b1230;box-shadow:0 4px 0 #cfa98a}.covered .cell:not(.open) small{display:none}.pad.short{height:84px;max-width:none;font-size:20px;margin-top:6px}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 7px}
 .cell{min-height:74px;border:0;border-radius:13px;padding:5px 3px;background:#fffaf2;color:#3b1230;font-size:clamp(13px,3.9vw,18px);line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-shadow:0 4px 0 #cfa98a}
 .cell small{font:800 12px/1.15 Body,sans-serif;overflow-wrap:anywhere;letter-spacing:0}

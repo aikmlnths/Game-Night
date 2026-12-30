@@ -169,15 +169,26 @@ function card(c) {
     if (dirty || S.phase === 'roles') { dirty = false; render(); }
   };
   const pad = h('button', { className: 'pad', type: 'button', 'data-key': 'card', html: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 12c-9 0-16 7-16 17v8M32 12c9 0 16 7 16 17v12M24 48V30c0-5 3-9 8-9s8 4 8 9v20M32 30v24M16 45v3M48 48v2"/></svg>Press and hold' });
+  holdable(pad, show, hide);
+  const big = store.get('party-big') === '1';
+  return h('div', { className: 'peek' + (big ? ' big' : '') }, h('p', { className: 'how' }, 'Cup your hand over the box, then hold the pad.'), slot, pad,
+    h('button', { className: 'link', 'data-key': 'big', on: () => { store.set('party-big', big ? null : '1'); render(); } }, big ? 'Use smaller text' : 'Can’t read it? Use bigger text'));
+}
+// Captains in Clue Grid see whose words are whose only while they hold this.
+function gridPad() {
+  const pad = h('button', { className: 'pad short', type: 'button', 'data-key': 'gridpad' }, 'Hold to see your words');
+  const show = () => { if (holding) return; holding = true; document.querySelector('.grid').classList.remove('covered'); };
+  const hide = () => { if (!holding) return; holding = false; document.querySelector('.grid')?.classList.add('covered'); if (dirty) { dirty = false; render(); } };
+  holdable(pad, show, hide);
+  return pad;
+}
+function holdable(pad, show, hide) {
   pad.onpointerdown = (e) => { e.preventDefault(); pad.focus({ preventScroll: true }); try { pad.setPointerCapture(e.pointerId); } catch {} show(); };
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) pad.addEventListener(n, hide);
   pad.onkeydown = (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); show(); } };
   pad.onkeyup = hide;
   pad.oncontextmenu = (e) => e.preventDefault();
   hidePeek = hide;
-  const big = store.get('party-big') === '1';
-  return h('div', { className: 'peek' + (big ? ' big' : '') }, h('p', { className: 'how' }, 'Cup your hand over the box, then hold the pad.'), slot, pad,
-    h('button', { className: 'link', 'data-key': 'big', on: () => { store.set('party-big', big ? null : '1'); render(); } }, big ? 'Use smaller text' : 'Can’t read it? Use bigger text'));
 }
 let hidePeek = () => {};
 document.addEventListener('visibilitychange', () => { if (document.hidden) hidePeek(); });
@@ -328,7 +339,7 @@ function lobby() {
 /* ---------- any game ---------- */
 function clueGrid(g) {
   const mine = S.me.pick[0];
-  return h('div', { className: 'grid' + (g.giving || g.cells.every((c) => c.kind) ? ' key' : '') }, g.cells.map((c, i) => {
+  return h('div', { className: 'grid' + (g.giving || g.cells.every((c) => c.kind) ? ' key' : '') + (g.mask ? ' covered' : '') }, g.cells.map((c, i) => {
     const can = g.guessing && !c.open;
     const label = c.open || c.kind ? { none: 'nobody', bomb: 'bomb' }[c.kind] || c.kind : c.marks.join(', ');
     return h(can ? 'button' : 'div', { className: `cell ${c.kind || ''}${c.open ? ' open' : ''}${mine === i && g.guessing ? ' mine' : ''}`, 'data-key': 'c' + i, ...(can ? { on: () => act({ cell: i }) } : {}) }, c.w, label ? h('small', {}, label) : null);
@@ -350,11 +361,11 @@ function godScreen(g) {
   const lines = (l) => h('ul', {}, l.lines.map((t) => h('li', {}, t)));
   const log = x.log || [], now = log.at(-1), before = log.slice(0, -1).reverse();
   return h('div', { className: 'stack' }, h('div', { className: 'head' }, g.round && h('p', { className: 'round' }, g.round), h('h1', {}, g.title)),
-    x.asks.map((q) => h('div', { className: 'panel ask' }, h('b', {}, `${q.name} wants to see their role`), h('div', { className: 'row' },
+    x.asks.map((q) => h('div', { className: 'panel ask' }, h('b', {}, `${q.name} wants to see their ${S.game.id === 'imposter' ? 'word' : 'role'}`), h('div', { className: 'row' },
       h('button', { className: 'btn', 'data-key': 'yes' + q.id, on: () => send('look_answer', { target: q.id, yes: true }) }, 'Allow'), h('button', { className: 'btn alt', 'data-key': 'no' + q.id, on: () => send('look_answer', { target: q.id, yes: false }) }, 'No')))),
     h('div', { className: 'script' }, h('b', {}, x.hush ? 'Only you can see this. Tell the story.' : 'Read this out'), h('p', {}, x.script)),
     x.brief ? h('p', { className: 'foot' }, x.brief) : null,
-    now?.lines.length ? h('div', { className: 'panel log' }, h('h2', {}, `Round ${now.round}`), lines(now), before.length ? h('details', { 'data-key': 'log' }, h('summary', {}, 'Earlier rounds'), before.map((l) => [h('h2', {}, `Round ${l.round}`), lines(l)])) : null) : null,
+    now?.lines.length ? h('div', { className: 'panel log' }, h('h2', {}, now.title || `Round ${now.round}`), lines(now), before.length ? h('details', { 'data-key': 'log' }, h('summary', {}, 'Earlier rounds'), before.map((l) => [h('h2', {}, `Round ${l.round}`), lines(l)])) : null) : null,
     x.tell ? h('div', { className: 'panel tell' }, h('p', {}, x.tell.who), h('h2', {}, x.tell.text), h('p', {}, 'The detective knows this now.')) : null,
     over || x.hush || ['night', 'result'].includes(S.phase) ? null : h('div', { className: 'panel clockrow' }, h('b', {}, 'Timer'), x.clock
       ? [h('button', { className: 'btn alt', 'data-key': 'add', on: () => send('clock', { add: 1 }) }, 'Add 1 min'), h('button', { className: 'btn alt', 'data-key': 'stopc', on: () => send('clock', { set: 0 }) }, 'Stop')]
@@ -391,9 +402,11 @@ function screen() {
     g.told ? h('p', { className: 'told' }, g.told) : null,
     g.score ? h('div', { className: 'score' }, ['Red', 'Blue'].map((t) => h('span', { className: t }, t, h('b', {}, String(g.score[t])), 'left'))) : null,
     g.cells ? clueGrid(g) : null,
-    g.noNotes || (g.notes?.length && !g.cells && !over) ? h('button', { className: 'panel notes', 'data-key': 'notes', 'aria-expanded': String(notesOpen), on: () => { notesOpen = !notesOpen; render(); } },
-      h('h2', {}, notesOpen ? 'My secret notes' : 'My secret notes (tap to look)'), notesOpen ? (g.notes.length ? g.notes : [g.noNotes]).map((x) => h('p', {}, x)) : null)
+    g.mask && g.cells ? gridPad() : null,
+    g.noNotes || (g.notes?.length && !g.cells && !over) ? h('button', { className: 'panel notes', 'data-key': 'notes', 'aria-expanded': String(notesOpen), on: () => { notesOpen = !notesOpen; shown = false; render(); } },
+      h('h2', {}, notesOpen ? 'Close my secret notes' : 'My secret notes'))
       : g.notes?.length ? h('div', { className: 'panel notes' }, g.cells ? null : h('h2', {}, 'What you learned'), g.notes.map((x) => h('p', {}, x))) : null,
+    notesOpen && !g.cells && !over && (g.noNotes || g.notes?.length) ? card({ name: 'What you learned', notes: g.notes.length ? g.notes : [g.noNotes] }) : null,
     g.order ? h('ol', { className: 'order' }, g.order.map((x) => { const p = S.players.find((y) => y.name === x); return h('li', {}, h('span', { className: 'face', html: avatar(p?.look ?? 0) }), h('b', {}, x)); })) : null,
     g.flash ? h('div', { className: 'row' },
       h('button', { className: 'btn ' + g.flash.colour, 'data-key': 'f1', on: () => flash(g.flash.colour, S.me.name, g.flash.colour, 'red') }, 'Show my colour'),
@@ -417,9 +430,9 @@ function render() {
   const peek = g?.card && !['roles', 'over'].includes(S.phase) && !g.sleep && !(S.phase === 'night' && S.game.id === 'mafia');
   document.body.classList.toggle('dark', !!g?.sleep);
   app.replaceChildren(h('header', {},
-    S.left != null ? h('span', { className: 'clock', id: 'clock' }) : h('span', { className: 'soft' }, g ? S.game.name : 'Lobby'),
-    asking ? h('button', { className: 'link', 'data-key': 'ask', disabled: g.askLook === 'wait', on: () => send('look_ask') }, { wait: 'Asked the god…', no: 'The god said no' }[g.askLook] || 'Ask to see my role') : null,
-    peek ? h('button', { className: 'link', 'data-key': 'peek', on: () => { shown = !shown; if (!shown && g.askLook) return send('look_done'); render(); } }, `${shown ? 'Close' : 'My'} ${g.cardLabel || 'role'}`) : null,
+    S.left != null ? h('span', { className: 'clock', id: 'clock' }) : h('span', { className: 'soft' }, !g ? 'Lobby' : asking || peek ? '' : S.game.name),
+    asking ? h('button', { className: 'link', 'data-key': 'ask', disabled: g.askLook === 'wait', on: () => send('look_ask') }, { wait: 'Asked the god…', no: 'The god said no' }[g.askLook] || `Ask to see my ${g.cardLabel || 'role'}`) : null,
+    peek ? h('button', { className: 'link', 'data-key': 'peek', on: () => { shown = !shown; notesOpen = false; if (!shown && g.askLook) return send('look_done'); render(); } }, `${shown ? 'Close' : 'My'} ${g.cardLabel || 'role'}`) : null,
     h('div', { className: 'right' }, h('button', { className: 'link', 'data-key': 'leave', on: askLeave }, 'Leave'), helpButton())), g ? screen() : lobby());
   for (const d of app.querySelectorAll('details')) if (open.includes(d.dataset.key)) d.open = true;
   if (key) document.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
@@ -427,7 +440,7 @@ function render() {
   tick(); renderChat();
 }
 function renderChat() {
-  $('chat').hidden = S.phase === 'roles' || (!S.say && !S.chat.length && !S.quiet);
+  $('chat').hidden = S.phase === 'roles' || !!S.g?.sleep || (!S.say && !S.chat.length && !S.quiet);
   $('chatform').hidden = !S.say;
   $('chat').dataset.say = S.say || '';
   $('chattitle').textContent = (S.say === 'out' ? 'Chat with others who are out' : 'Chat') + (S.chat.length && S.phase !== 'night' ? ` (${S.chat.length})` : '');
