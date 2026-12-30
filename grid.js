@@ -16,10 +16,20 @@ function turn(r, t, news) {
 const game = {
   id: 'grid', name: 'Clue Grid', min: 4, max: 30,
   tagline: 'Two teams, one-word clues. Find your words before they find theirs.',
-  rules: ['You’re split into red and blue. Each team has a captain, who sees which words belong to whom.',
-    'The captain gives a one-word clue and a number, such as “river, 2”: two of our words fit river.',
-    'The team talks it over and opens words, up to one more than the number.',
-    'A wrong word ends your turn. Open the bomb and your team loses on the spot. First to open all its words wins.'],
+  help: {
+    idea: 'There are 20 words on the grid. Some belong to red, some to blue. Captains know which, and give one-word clues so their team can find them first.',
+    steps: ['You’re put in red or blue. Sit with your team. Each team has a captain, who has to hide their screen.',
+      'The captain types one word and a number, such as “river, 2”. It means two of your words fit “river”.',
+      'The team talks it over. Tap a word to suggest it, then tap “Open” to choose it.',
+      'If it’s yours, keep going. You can open up to one more word than the number.',
+      'If it’s nobody’s word or the other team’s, your turn ends. Tap “End turn” to stop early.'],
+    win: ['The first team to open all of its words wins.', 'If you open the bomb, your team loses on the spot.'],
+    example: ['Red’s words include Shark and Bank. The red captain types “river, 2”.',
+      'The team opens Shark. It’s red, so they carry on.',
+      'Someone suggests Bridge. They open it, but it’s a blue word. That helps blue, and red’s turn is over.'],
+    tips: ['Captains can’t give hints with their face, hands or extra words.', 'The clue can’t be a word that’s still on the grid.'],
+    now: { roles: 'Find your team, then tap the button.', clue: 'The captain whose turn it is types a clue. Everyone else waits.', guess: 'The team whose turn it is talks, taps a word and opens it.', over: 'The game is over and the whole grid is shown.' },
+  },
   options: () => [{ key: 'minutes', label: 'Time per turn', values: [1, 2, 3, 5], def: 3, unit: ' min' }],
   start(r) {
     const ps = shuffle(inGame(r)), first = shuffle(['Red', 'Blue'])[0];

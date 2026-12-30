@@ -126,7 +126,8 @@ function home() {
 }
 function start() {
   setLook('night');
-  for (const id of ['chat', 'clueform', 'flash']) $(id).hidden = true;
+  document.body.style.overflow = '';
+  for (const id of ['chat', 'clueform', 'flash', 'help']) $(id).hidden = true;
   const invited = code;
   const name = h('input', { id: 'name', maxLength: 14, placeholder: 'Your name', autocomplete: 'nickname', value: store.get('party-name') || '' });
   const room = h('input', { id: 'room', maxLength: 4, placeholder: 'Room code', autocapitalize: 'characters', autocomplete: 'off', value: invited, hidden: !!invited, 'aria-label': 'Room code' });
@@ -146,7 +147,7 @@ function start() {
   form.onsubmit = (e) => { e.preventDefault(); go(invited || room.value.trim() ? 'join' : 'create'); };
   document.body.dataset.page = 'home';
   setDock();
-  app.replaceChildren(h('div', { className: 'home' },
+  app.replaceChildren(h('div', { className: 'home' }, helpButton(),
     h('h1', { className: 'logo' }, h('span', {}, 'Game'), h('span', {}, 'Night')),
     h('p', { className: 'tag' }, invited ? `You’re invited to room ${invited}` : 'Five party games. One link.'),
     h('div', { className: 'crew', html: [6, 1, 12, 3, 10].map((n) => `<i>${avatar(n)}</i>`).join('') }),
@@ -184,7 +185,42 @@ function flash(big, small, colour, art) {
   $('flash').hidden = false;
 }
 $('flash').onclick = () => { $('flash').hidden = true; };
-const rules = (list, label = 'How to play') => h('details', { 'data-key': label }, h('summary', {}, label), h('ul', {}, list.map((x) => h('li', {}, x))));
+
+/* ---------- the question mark: rules for any game, any time ---------- */
+const helpButton = () => h('button', { className: 'help', 'data-key': 'help', 'aria-label': 'How to play', on: () => openHelp() }, '?');
+let helpFrom = null;
+function openHelp(id) {
+  helpFrom = document.activeElement?.dataset?.key;
+  drawHelp(id || S?.game.id || HELP.games[0].id);
+  $('help').hidden = false; $('help').scrollTop = 0;
+  document.body.style.overflow = 'hidden';
+  $('helpclose').focus({ preventScroll: true });
+}
+function closeHelp() {
+  $('help').hidden = true; document.body.style.overflow = '';
+  if (helpFrom) document.querySelector(`[data-key="${CSS.escape(helpFrom)}"]`)?.focus({ preventScroll: true });
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('help').hidden) closeHelp(); });
+function drawHelp(id) {
+  const x = HELP.games.find((g) => g.id === id), playing = !!S?.g, isGod = !!S && S.me.id === S.god;
+  $('help').dataset.game = id;
+  const part = (name, ...kids) => h('section', {}, h('h2', {}, name), kids);
+  const list = (tag, items) => h(tag, {}, items.map((t) => h('li', {}, t)));
+  const god = () => part('If you’re the god', h('p', {}, HELP.god.idea), list('ol', HELP.god.steps), list('ul', HELP.god.tips));
+  $('help').replaceChildren(h('div', { className: 'sheet' },
+    h('div', { className: 'helptop' }, h('h1', { id: 'helptitle' }, x.name), h('button', { className: 'help', id: 'helpclose', 'aria-label': 'Close the rules', on: closeHelp }, '×')),
+    playing ? null : h('div', { className: 'chips' }, HELP.games.map((g) => h('button', { 'aria-pressed': String(g.id === id), on: () => { drawHelp(g.id); $('help').scrollTop = 0; } }, g.name))),
+    playing && !isGod && x.now[S.phase] ? h('div', { className: 'now' }, h('b', {}, 'Right now'), h('p', {}, S.g.hush ? 'Listen to the god. Your phone will catch up in a moment.' : x.now[S.phase])) : null,
+    isGod ? god() : null,
+    part('The idea', h('p', {}, x.idea), h('p', { className: 'soft' }, `${x.min} to ${x.max} players`)),
+    part('Step by step', list('ol', x.steps)),
+    part('How you win', list('ul', x.win)),
+    part('An example', list('ol', x.example)),
+    x.tips ? part('Good to know', list('ul', x.tips)) : null,
+    (x.roles || []).map(([name, roles]) => part(name, h('ul', { className: 'roles' }, roles.map(([n, t, art]) => h('li', {}, h('span', { className: /Evil/.test(name) || art === 'mafia' || /^(bomber|red)/.test(art) ? 'bad' : '', html: icon(art) }), h('p', {}, h('b', {}, n), h('br'), t)))))),
+    isGod ? null : god(),
+    h('button', { className: 'btn', on: closeHelp }, S ? 'Back to the game' : 'Close')));
+}
 
 /* ---------- lobby ---------- */
 function lobby() {
@@ -215,7 +251,7 @@ function lobby() {
       h('div', { className: 'stack' }, h('a', { className: 'btn wa', href: 'https://wa.me/?text=' + encodeURIComponent(`Join our game night: ${url}`), target: '_blank', rel: 'noopener' }, 'WhatsApp'),
         navigator.share ? h('button', { className: 'btn alt', on: () => navigator.share({ title: 'Game Night', text: 'Join our game night', url }).catch(() => {}) }, 'Share link') : h('button', { className: 'btn alt', on: copy }, 'Copy link'))),
     h('div', { className: 'bar' }, h('h2', {}, `Players ${n}`), h('span', { className: 'soft' }, 'Tap yours to change it')), people(),
-    h('h2', {}, host ? 'Pick a game' : 'Up next'), menu, h('div', { className: 'panel' }, rules(g.rules, `How to play ${g.name}`)), godRow, options);
+    h('h2', {}, host ? 'Pick a game' : 'Up next'), menu, h('button', { className: 'btn alt', 'data-key': 'rules', on: () => openHelp(g.id) }, `How to play ${g.name}`), godRow, options);
 }
 
 /* ---------- any game ---------- */
@@ -282,8 +318,6 @@ function screen() {
     g.hideTown || reveal || g.order || extra.length > 2 ? null : people(),
     extra.length > 2 ? h('div', { className: 'choices' }, extra.map(btn)) : null,
     g.foot && h('p', { className: 'foot' }, g.foot),
-    g.guide ? h('div', { className: 'panel' }, h('details', { 'data-key': 'guide' }, h('summary', {}, 'Every role in this game'),
-      [['Good', g.guide.good], ['Evil', g.guide.evil]].map(([k, list]) => [h('h2', {}, k), h('ul', { className: 'roles ' + k }, list.map(([n, t, art]) => h('li', {}, h('span', { html: icon(art) }), h('p', {}, h('b', {}, n), h('br'), t))))]))) : null,
     !over && host ? h('div', { className: 'hosttools' }, S.god ? h('button', { className: 'link', on: () => { if (confirm('Let the app run the rest of this game?')) send('god', { target: null }); } }, 'Let the app take over') : null, S.skip ? h('button', { className: 'link', 'data-key': 'skip', on: () => { if (confirm(`${S.skip}?`)) send('skip', { step: S.step }); } }, S.skip) : null,
       h('button', { className: 'link', 'data-key': 'stop', on: () => { if (confirm('Stop this game for everyone?')) send('lobby'); } }, 'Stop this game')) : null);
 }
@@ -297,7 +331,7 @@ function render() {
   app.replaceChildren(h('header', {},
     S.left != null ? h('span', { className: 'clock', id: 'clock' }) : h('span', { className: 'soft' }, g ? S.game.name : 'Lobby'),
     peek ? h('button', { className: 'link', 'data-key': 'peek', on: () => { shown = !shown; render(); } }, `${shown ? 'Hide' : 'Show'} my ${g.cardLabel || 'role'}`) : null,
-    h('button', { className: 'link', on: () => { if (confirm('Leave this room?')) send('leave'); } }, 'Leave')), g ? screen() : lobby());
+    h('div', { className: 'right' }, h('button', { className: 'link', 'data-key': 'leave', on: () => { if (confirm('Leave this room?')) send('leave'); } }, 'Leave'), helpButton())), g ? screen() : lobby());
   for (const d of app.querySelectorAll('details')) if (open.includes(d.dataset.key)) d.open = true;
   if (key) document.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
   $('clueform').hidden = !g?.giving;
@@ -333,6 +367,7 @@ function update(state) {
   }
   render();
   if (moved) scrollTo(0, 0);
+  if (moved && !$('help').hidden) drawHelp($('help').dataset.game); // keep “Right now” true
 }
 function tick() {
   const c = $('clock'); if (!c) return;

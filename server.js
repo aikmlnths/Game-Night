@@ -15,6 +15,13 @@ const MAX_ROOMS = 2000;
 const ROOM_TTL = 3 * 60 * 60 * SEC;
 const FONT = 'font/woff2';
 const FILES = { '/fonts/title.woff2': ['title.woff2', FONT], '/fonts/body.woff2': ['body.woff2', FONT], '/icons.js': ['icons.js', 'text/javascript; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'] };
+const GOD = {
+  idea: 'You don’t play. You run the game from your phone, see every secret and tell the story.',
+  steps: ['In the lobby, the host picks you under “God”.', 'Read out the line at the top of your screen, or say it in your own words.', 'The list shows every player’s role and what they’ve picked. A green tick means they’re done.', 'Tap the big button at the bottom to move on, such as “End the night” or “Call the vote”. Nothing moves until you do.', 'When something is revealed, only you see it at first. Tell the story, then tap “Show it on every phone”.', 'Start a timer whenever you like. When it runs out, every phone says so, but the game waits for you.'],
+  tips: ['Keep your screen hidden. It shows everyone’s role.', 'If you have to go, tap Leave. The app takes over and the game carries on.'],
+};
+// The guides behind the question mark, sent once as a script rather than with every update.
+const HELP = `window.HELP = ${JSON.stringify({ god: GOD, games: GAMES.map((g) => ({ id: g.id, name: g.name, min: g.min, max: g.max, ...g.help })) })};`;
 const rooms = new Map();
 
 function newCode() {
@@ -68,7 +75,7 @@ function view(r, me) {
     left: r.ends ? Math.max(0, r.ends - Date.now()) : null,
     me: { id: me.id, name: me.name, in: me.in, pick: r.picks[me.id] || [] },
     players: r.players.map((p) => ({ id: p.id, name: p.name, look: p.look, online: online(p), in: p.in })),
-    game: { id: r.game.id, name: r.game.name, rules: r.game.rules, min: r.game.min, max: r.game.max },
+    game: { id: r.game.id, name: r.game.name, min: r.game.min, max: r.game.max },
     games: playing(r) ? null : GAMES.map(({ id, name, tagline, min, max }) => ({ id, name, tagline, min, max })),
     options: playing(r) ? null : r.game.options(n).map(({ key, label, unit = '' }) => { const v = opt(r, key); return { key, label, value: v, text: typeof v === 'boolean' ? (v ? 'On' : 'Off') : v + unit }; }),
     skip: (host && !r.god && playing(r) && r.phase !== 'over' && r.game.canSkip(r)) || null,
@@ -247,6 +254,7 @@ const server = http.createServer((req, res) => {
       }
     });
   } else if (req.method !== 'GET') send(405, 'text/plain', 'Not allowed');
+  else if (url === '/help.js') send(200, 'text/javascript; charset=utf-8', HELP);
   else if (url === '/health') send(200, 'text/plain', 'ok');
   else if (Object.hasOwn(FILES, url)) send(200, FILES[url][1], fs.readFileSync(path.join(__dirname, FILES[url][0])));
   else if (/^\/([a-z]{4})?$/i.test(url)) send(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'index.html')));
