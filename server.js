@@ -83,6 +83,7 @@ function view(r, me) {
     g: playing(r) ? gameView(r, me) : null,
     chat: r.chat.filter((c) => ch.read.includes(c.to)).slice(-60),
     say: ch.write,
+    quiet: !!(me.in && r.phase === 'night' && !r.hush && r.game.channels && me.d.alive && !ch.write), // shows a closed chat, so mafia phones don't stand out
   };
 }
 function addPlayer(r, name, want) {

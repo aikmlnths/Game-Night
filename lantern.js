@@ -137,7 +137,7 @@ const game = {
     idea: 'Everyone has a different secret power. One player is the Shadow, who kills at night, and a few evil helpers protect them. Good has to find the Shadow.',
     steps: ['Everyone taps their card to see their power. Evil players also see who is on their side.',
       'Night: use your power on your phone. If you have nothing to choose, tap anyone you suspect. Nobody dies on the first night.',
-      'Day: read what your power told you under “What you’ve learned”. Share it, hide it or lie about it.',
+      'Day: read what your power told you under “My secret notes”. Share it, hide it or lie about it.',
       'Vote: the most votes goes. Roles are not shown, but if the Shadow goes, the game ends.',
       'If you die, you keep talking. You also have one last vote for the whole game, so save it for when it matters.'],
     win: ['Good wins as soon as the Shadow is dead.', 'Evil wins if the Shadow is alive when only two are left. With 17 or more players, evil also wins once they are half of those left.'],
@@ -201,7 +201,7 @@ const game = {
     const [done, need] = over ? [0, 0] : game.count(r);
     const mates = bad ? inGame(r).filter((p) => p !== me && evil(p)).map((p) => `${p.name} (${ROLES[p.d.role][0]})`) : [];
     const prompt = !alive ? 'You’re dead. Rest, and plan your last vote.' : hasTargets(r, me) ? (me.d.role === 'shadow' && d.big ? 'Pick two people who die tonight.' : ROLES[me.d.role][2])
-      : 'You have nothing to choose tonight, so tap anyone you suspect. It keeps every phone equally busy.';
+      : 'You have nothing to choose tonight, so tap anyone. It keeps every phone equally busy.';
     const t = {
       roles: ['Your secret power', ''], night: [`Night ${d.day}`, me.d ? prompt : ''], day: [`Day ${d.day}`, d.news],
       vote: ['Who goes?', alive ? 'Most votes goes. You can change yours until everyone is done.' : me.d?.lastVote ? 'You have one vote left for the whole game. Spend it now or save it.' : 'You’ve used your last vote.'],
@@ -211,8 +211,8 @@ const game = {
     return {
       title: t[0], sub: t[1], look: { day: 'day', vote: 'vote', result: 'vote', over: d.winner === 'good' ? 'day' : 'vote' }[phase] || 'night',
       card: me.d && { art: me.d.role, name: ROLES[me.d.role][0], help: me.d.role === 'shadow' && d.big ? ROLES.shadow[1].replace('one person', 'two people') : ROLES[me.d.role][1], bad, extra: `${bad ? 'You are evil.' : 'You are good.'} ${extra}` },
-      fate: me.d?.fate && { how: me.d.fate, text: over ? '' : 'You’re not finished. Keep talking, and save your one last vote for when it matters.' },
-      notes: me.d?.notes || [], tiles, ask: me.d && askFor(r, me),
+      fate: me.d?.fate && { how: me.d.fate, text: over ? 'The game is over. Tap Continue to see who was who.' : 'You’re not finished. Keep talking, and save your one last vote for when it matters.' },
+      notes: me.d?.notes || [], noNotes: !over && phase !== 'roles' && phase !== 'night' && me.d && 'Nothing here yet.', tiles, ask: me.d && askFor(r, me),
       ready: alive && { roles: 'I’m ready', day: 'Ready to vote' }[phase],
       foot: { night: `${done} of ${need} have chosen.`, vote: `${done} of ${need} are done.`, day: `Voting starts when more than half are ready. ${done} of ${need} so far.` }[phase] || '',
       aloud: { roles: 'Look at your power. Keep it secret.', night: 'Night falls. Everyone, look at your phone and choose.', day: `Good morning. ${d.news}`, vote: 'Time to vote.', result: d.news.split(' Votes:')[0], over: `${d.news} ${d.winner === 'good' ? 'Good wins!' : 'Evil wins!'}` }[phase],

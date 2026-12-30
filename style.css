@@ -120,7 +120,7 @@ select{width:100%;min-height:54px;padding:10px 14px;border:2px solid var(--line)
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:14px 10px}
 .trophy{position:relative;height:120px;color:var(--gold)}.trophy .ico{width:120px;margin:auto;filter:drop-shadow(0 5px 0 #0005)}[data-look=day] .trophy{color:#e08a00}
 .trophy i{position:absolute;top:-10px;width:10px;height:16px;border-radius:3px;animation:fall 2.4s ease-in infinite}@keyframes fall{to{transform:translateY(190px) rotate(420deg);opacity:0}}
-.notes h2{margin-bottom:4px}.notes p+p{margin-top:6px}
+button.notes{width:100%;text-align:left}.notes h2{margin-bottom:0;font-size:19px}.notes h2+p{margin-top:6px}.notes p+p{margin-top:6px}
 .hosttools{display:flex;justify-content:center;gap:16px;flex-wrap:wrap}
 .chat{margin-top:16px}#msgs{max-height:220px;overflow-y:auto;display:grid;gap:6px;overscroll-behavior:contain}#msgs p{overflow-wrap:anywhere}#msgs i{font-size:13px}#chatform{display:flex;gap:10px;margin:10px 0 8px}#chatform .btn{width:96px;flex:none}
 #flash{position:fixed;inset:0;z-index:9;border:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;color:#fff;font-size:20px;background:radial-gradient(circle at 50% 38%,#aaa3b5,#554f5e)}#flash.Red{background:radial-gradient(circle at 50% 38%,#ff5a66,#b01334)}#flash.Blue{background:radial-gradient(circle at 50% 38%,#4f9cff,#1a4cab)}#flash b{font-size:84px;line-height:1;text-align:center}#flash .art{width:190px;height:190px;filter:drop-shadow(0 8px 0 #0004)}

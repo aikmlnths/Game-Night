@@ -2,7 +2,7 @@
 {
 const $ = (id) => document.getElementById(id);
 const app = $('app');
-let late = false, S = null, last = '', token = null, code = '', deadline = 0, shown = false, seen = false, busy = false, timer = 0, misses = 0, epoch = 0, loud = false;
+let late = false, notesOpen = false, S = null, last = '', token = null, code = '', deadline = 0, shown = false, seen = false, busy = false, timer = 0, misses = 0, epoch = 0, loud = false;
 
 /* ---------- small helpers ---------- */
 function h(tag, props = {}, ...kids) {
@@ -226,7 +226,7 @@ function checkFate() {
   store.set(key, String(S.gameNo));
   const me = S.players.find((p) => p.id === S.me.id);
   $('fate').replaceChildren(h('span', { className: 'skull', html: icon('coroner') }), h('span', { className: 'face', html: avatar(me.look, 'out') }),
-    h('h1', { id: 'fatetitle' }, f.how === 'killed' ? 'You are killed' : 'You are voted out'), f.text ? h('p', {}, f.text) : null,
+    h('h1', { id: 'fatetitle' }, f.how === 'killed' ? 'You are killed' : 'You are voted out'), h('p', {}, f.text),
     h('button', { className: 'btn', id: 'fateok', on: () => { $('fate').hidden = true; } }, 'Continue'));
   $('leave').hidden = true; if (!$('help').hidden) closeHelp();
   $('fate').hidden = false;
@@ -356,7 +356,9 @@ function screen() {
     g.card && (reveal || shown) ? card(g.card) : null,
     g.score ? h('div', { className: 'score' }, ['Red', 'Blue'].map((t) => h('span', { className: t }, t, h('b', {}, String(g.score[t])), 'left'))) : null,
     g.cells ? clueGrid(g) : null,
-    g.notes?.length ? h('div', { className: 'panel notes' }, g.cells ? null : h('h2', {}, 'What you’ve learned'), g.notes.map((x) => h('p', {}, x))) : null,
+    g.noNotes || (g.notes?.length && !g.cells && !over) ? h('button', { className: 'panel notes', 'data-key': 'notes', 'aria-expanded': String(notesOpen), on: () => { notesOpen = !notesOpen; render(); } },
+      h('h2', {}, notesOpen ? 'My secret notes' : 'My secret notes (tap to look)'), notesOpen ? (g.notes.length ? g.notes : [g.noNotes]).map((x) => h('p', {}, x)) : null)
+      : g.notes?.length ? h('div', { className: 'panel notes' }, g.cells ? null : h('h2', {}, 'What you learned'), g.notes.map((x) => h('p', {}, x))) : null,
     g.order ? h('ol', { className: 'order' }, g.order.map((x) => { const p = S.players.find((y) => y.name === x); return h('li', {}, h('span', { className: 'face', html: avatar(p?.look ?? 0) }), h('b', {}, x)); })) : null,
     g.flash ? h('div', { className: 'row' },
       h('button', { className: 'btn ' + g.flash.colour, 'data-key': 'f1', on: () => flash(g.flash.colour, S.me.name, g.flash.colour, 'red') }, 'Show my colour'),
@@ -384,15 +386,15 @@ function render() {
   tick(); renderChat();
 }
 function renderChat() {
-  $('chat').hidden = S.phase === 'roles' || (!S.say && !S.chat.length);
+  $('chat').hidden = S.phase === 'roles' || (!S.say && !S.chat.length && !S.quiet);
   $('chatform').hidden = !S.say;
   $('chat').dataset.say = S.say || '';
-  $('chattitle').textContent = (S.say === 'team' ? 'Private team chat' : S.say === 'out' ? 'Chat with others who are out' : 'Chat') + (S.chat.length ? ` (${S.chat.length})` : '');
+  $('chattitle').textContent = (S.say === 'out' ? 'Chat with others who are out' : 'Chat') + (S.chat.length && S.phase !== 'night' ? ` (${S.chat.length})` : '');
   $('chatinput').placeholder = S.say === 'team' ? 'Only your team sees this' : 'Message';
-  const box = $('msgs'), sig = `${S.step}-${S.chat.length}-${S.chat.at(-1)?.n ?? 0}`;
+  const box = $('msgs'), sig = `${S.step}-${S.quiet}-${S.chat.length}-${S.chat.at(-1)?.n ?? 0}`;
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
-  box.replaceChildren(...(S.chat.length ? S.chat.map((c) => h('p', { className: c.to === 'team' ? 'mafia' : '' }, h('b', {}, c.name + ' '), c.to !== 'town' ? h('i', {}, `(${c.to}) `) : null, c.text)) : [h('p', { className: 'soft' }, 'No messages yet.')]));
+  box.replaceChildren(...(S.chat.length ? S.chat.map((c) => h('p', { className: c.to === 'team' ? 'mafia' : '' }, h('b', {}, c.name + ' '), c.to !== 'town' ? h('i', {}, `(${c.to}) `) : null, c.text)) : [h('p', { className: 'soft' }, S.quiet ? 'Chat is closed tonight.' : S.say === 'team' ? 'Only your team can read this chat.' : 'No messages yet.')]));
   box.scrollTop = box.scrollHeight;
 }
 function update(state) {
@@ -403,10 +405,10 @@ function update(state) {
   const moved = !S || S.step !== state.step;
   S = state; last = sig;
   if (moved) {
-    late = false;
+    late = false; notesOpen = false;
     shown = false; $('flash').hidden = true;
     if (S.phase === 'roles') seen = false;
-    $('chat').open = S.say === 'team';
+    $('chat').open = false; // closed, so a neighbour can't spot the mafia by their screen
     if (S.phase === 'clue') $('clue').value = '';
     try { if (S.g) navigator.vibrate?.(120); } catch {}
     if (loud && !S.god && S.g?.aloud) speak(S.g.aloud);

@@ -8,9 +8,9 @@ const ROLES = {
 };
 const PROMPT = {
   mafia: 'Pick who dies tonight. If the mafia disagree, the most-picked person dies.',
-  detective: 'Pick someone to check. You’ll see the answer in the morning.',
+  detective: 'Pick someone to check. In the morning, the answer is in “My secret notes”.',
   doctor: 'Pick someone to protect. You can pick yourself.',
-  villager: 'Pick who you suspect. It’s a private guess that keeps every phone equally busy.',
+  villager: 'You have no power, so tap anyone. It’s only a guess, and it keeps every phone equally busy.',
 };
 const maxMafia = (n) => Math.max(1, Math.ceil(n / 2) - 1);
 const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
@@ -71,7 +71,7 @@ const game = {
     example: ['Night 1: Ravi and Asha are mafia and pick Neel. The doctor protects Sara. The detective checks Ravi.',
       'Day 1: Neel is dead. The detective now knows Ravi is mafia, but saying so makes them the next target. They hint that Ravi is too quiet.',
       'Vote: Ravi gets 5 votes and Sara gets 3. Ravi is out, but nobody is told what he was. The game goes on, so there’s still mafia in the room.'],
-    now: { roles: 'Tap the card to see your role, then tap “I’m ready”.', night: 'Tap one person and wait. If you’re a villager, your tap is only a guess and does nothing.', day: 'Talk about who seems suspicious. Tap “Ready to vote” when you’ve heard enough.', vote: 'Tap the person you want out. You can change it until the vote closes.', result: 'See who was voted out. Night comes next.', over: 'The game is over and every role is shown.' },
+    now: { roles: 'Tap the card to see your role, then tap “I’m ready”.', night: 'Tap one person and wait. If you’re a villager, your tap is only a guess and does nothing.', day: 'The detective’s answers are in “My secret notes”. Everyone has that button, so opening it gives nothing away. Talk about who seems suspicious. Tap “Ready to vote” when you’ve heard enough.', vote: 'Tap the person you want out. You can change it until the vote closes.', result: 'See who was voted out. Night comes next.', over: 'The game is over and every role is shown.' },
     roles: [['Roles', Object.entries(ROLES).map(([k, x]) => [...x, k])]],
   },
   options: (n) => [
@@ -136,8 +136,8 @@ const game = {
     return {
       title: t[0], sub: t[1], look: { day: 'day', vote: 'vote', result: 'vote', over: d.winner === 'town' ? 'day' : 'vote' }[phase] || 'night',
       card: me.d && { art: me.d.role, name: ROLES[me.d.role][0], help: ROLES[me.d.role][1], bad, extra: mates.length ? `With you: ${names(mates)}` : '' },
-      fate: me.d?.fate && { how: me.d.fate, text: over ? '' : 'Stay quiet, and don’t say what you were. You can still watch.' },
-      notes: me.d?.notes || [], tiles, ask: me.d && askFor(r, me),
+      fate: me.d?.fate && { how: me.d.fate, text: over ? 'The game is over. Tap Continue to see who was who.' : 'Stay quiet, and don’t say what you were. You can still watch.' },
+      notes: me.d?.notes || [], noNotes: !over && phase !== 'roles' && phase !== 'night' && me.d && 'Nothing here yet. Only the detective learns things at night.', tiles, ask: me.d && askFor(r, me),
       ready: alive && { roles: 'I’m ready', day: 'Ready to vote' }[phase],
       foot: { night: `${done} of ${need} have chosen.`, vote: `${done} of ${need} have voted.`, day: `Voting starts when more than half are ready. ${done} of ${need} so far.` }[phase] || '',
       aloud: { roles: 'Look at your role. Keep it secret.', night: 'Night falls. Everyone, look at your phone and choose.', day: `Good morning. ${d.news}`, vote: 'Time to vote.', result: d.news, over: `${d.news} ${d.winner === 'town' ? 'The town wins!' : 'The mafia win!'}` }[phase],
