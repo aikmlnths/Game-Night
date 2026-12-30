@@ -14,7 +14,8 @@ const PROMPT = {
 };
 const maxMafia = (n) => Math.max(1, Math.ceil(n / 2) - 1);
 const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
-const was = (role) => (role === 'mafia' ? 'mafia' : role === 'villager' ? 'a villager' : `the ${role}`);
+// Roles of the dead stay secret unless the host turns on “Reveal roles”.
+const was = (r, p) => (opt(r, 'reveal') ? ` They were ${p.d.role === 'mafia' ? 'mafia' : p.d.role === 'villager' ? 'a villager' : `the ${p.d.role}`}.` : '');
 
 const killsLeft = (r) => Math.min(opt(r, 'kills'), living(r).filter((p) => p.d.role !== 'mafia').length);
 function askFor(r, me) {
@@ -42,7 +43,7 @@ function endNight(r) {
   }
   const dead = targets.filter((id) => !saved.includes(id)).map((id) => byId(r, id));
   dead.forEach((p) => { p.d.alive = false; });
-  r.d.news = dead.length ? dead.map((p) => `${p.name} was killed in the night. They were ${was(p.d.role)}.`).join(' ')
+  r.d.news = dead.length ? dead.map((p) => `${p.name} was killed in the night.${was(r, p)}`).join(' ')
     : targets.length ? 'The mafia struck, but the doctor saved their target.' : 'A quiet night. Nobody died.';
   if (!won(r)) setPhase(r, 'day', opt(r, 'minutes') * 60 * SEC);
 }
@@ -50,7 +51,7 @@ function endVote(r) {
   const { count, leaders } = tally(Object.values(r.picks).map((x) => [x[0]]));
   const out = leaders.length === 1 && leaders[0] !== 'skip' ? byId(r, leaders[0]) : null;
   if (out) out.d.alive = false;
-  r.d.news = out ? `${out.name} was voted out with ${count[out.id]} vote${count[out.id] === 1 ? '' : 's'}. They were ${was(out.d.role)}.`
+  r.d.news = out ? `${out.name} was voted out with ${count[out.id]} vote${count[out.id] === 1 ? '' : 's'}.${was(r, out)}`
     : leaders.length > 1 ? 'The vote was tied, so nobody goes.' : 'The town voted nobody out.';
   if (!won(r)) setPhase(r, 'result', 9 * SEC);
 }
@@ -62,13 +63,14 @@ const game = {
     idea: 'A few of you are secretly mafia. The town has to find them and vote them out before the mafia take over.',
     steps: ['Everyone taps their card to see a secret role. Hide it again before anyone looks.',
       'Night: everyone taps someone on their phone. The mafia pick who to kill, the doctor protects one person and the detective checks one. Villagers tap who they suspect, so nobody gives themselves away.',
-      'Day: you learn who died and what they were. Talk it out. Accuse, defend, bluff.',
-      'Vote: tap who should go. The person with the most votes is out and their role is shown. A tie means nobody goes.',
-      'Repeat until one side wins. If you’re out, stay quiet and enjoy the show.'],
+      'Day: you learn who died, but not what they were. Talk it out. Accuse, defend, bluff.',
+      'Vote: tap who should go. The person with the most votes is out, and their role stays secret. A tie means nobody goes.',
+      'Repeat until one side wins. Every role is shown at the end. If you’re out, stay quiet and don’t say what you were.'],
+    tips: ['The host can turn on “Reveal roles when someone dies” in the room. It makes the game easier for the town.'],
     win: ['The town wins when every mafia is out.', 'The mafia win when they are at least half of the people left.'],
     example: ['Night 1: Ravi and Asha are mafia and pick Neel. The doctor protects Sara. The detective checks Ravi.',
       'Day 1: Neel is dead. The detective now knows Ravi is mafia, but saying so makes them the next target. They hint that Ravi is too quiet.',
-      'Vote: Ravi gets 5 votes and Sara gets 3. Ravi is out, and he was mafia. One more to find.'],
+      'Vote: Ravi gets 5 votes and Sara gets 3. Ravi is out, but nobody is told what he was. The game goes on, so there’s still mafia in the room.'],
     now: { roles: 'Tap the card to see your role, then tap “I’m ready”.', night: 'Tap one person and wait. If you’re a villager, your tap is only a guess and does nothing.', day: 'Talk about who seems suspicious. Tap “Ready to vote” when you’ve heard enough.', vote: 'Tap the person you want out. You can change it until the vote closes.', result: 'See who was voted out. Night comes next.', over: 'The game is over and every role is shown.' },
     roles: [['Roles', Object.entries(ROLES).map(([k, x]) => [...x, k])]],
   },
@@ -78,6 +80,7 @@ const game = {
     { key: 'minutes', label: 'Discussion', values: [1, 2, 3, 5, 8], def: 3, unit: ' min' },
     { key: 'doctor', label: 'Doctor', values: [false, true], def: true },
     { key: 'detective', label: 'Detective', values: [false, true], def: true },
+    { key: 'reveal', label: 'Reveal roles when someone dies', values: [false, true], def: false },
   ],
   start(r) {
     const ps = inGame(r), roles = Array(opt(r, 'mafia')).fill('mafia');
@@ -120,7 +123,7 @@ const game = {
     const marks = phase === 'night' && bad ? tally(living(r).filter((p) => p.d.role === 'mafia' && r.picks[p.id]).flatMap((p) => r.picks[p.id].map((id) => [id]))).count : {};
     const tiles = {};
     for (const p of inGame(r)) {
-      const show = over || !p.d.alive || (phase === 'night' && bad && p !== me && p.d.role === 'mafia');
+      const show = over || (!p.d.alive && opt(r, 'reveal')) || (phase === 'night' && bad && p !== me && p.d.role === 'mafia');
       tiles[p.id] = { dead: !p.d.alive, note: show ? ROLES[p.d.role][0] : '', badge: count[p.id] || marks[p.id] || 0 };
     }
     const need = living(r).length, done = living(r).filter((p) => picked(r, p, phase === 'night' ? askFor(r, p).count : 1)).length;
